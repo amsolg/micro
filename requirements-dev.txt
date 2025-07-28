@@ -1,0 +1,8 @@
+# Install core requirements
+-r requirements.txt
+
+# Additional development tools
+pre-commit>=3.3.3
+tox>=4.6.4
+build>=0.10.0
+twine>=4.0.2
