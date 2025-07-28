@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "A Python-based audio capture and transcription tool"
 readme = "README.md"
 authors = [
-    {name = "Maxime", email = ""},
+    {name = "Maxime"},
 ]
 license = {text = "MIT"}
 classifiers = [

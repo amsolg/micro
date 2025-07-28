@@ -1,6 +1,6 @@
 """Tests for version information."""
 
-from audio_assistant import __version__, __author__
+from audio_assistant import __author__, __version__
 
 
 def test_version():

@@ -2,7 +2,18 @@
   "permissions": {
     "allow": [
       "Bash(git init:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(mkdir:*)",
+      "Bash(python:*)",
+      "Bash(venvScripts:*)",
+      "Bash(pip install:*)",
+      "Bash(venv/Scripts/python.exe -m pytest -v)",
+      "Bash(venv/Scripts/python.exe -m black:*)",
+      "Bash(venv/Scripts/python.exe -m flake8:*)",
+      "Bash(venv/Scripts/python.exe -m mypy:*)",
+      "Bash(venv/Scripts/python.exe -m isort:*)",
+      "Bash(venv/Scripts/python.exe -m:*)"
     ],
     "deny": []
   }
