@@ -1,225 +1,190 @@
-# User Story: Project Foundation and GitHub Repository Setup
+# Claude AI Developer Instructions for Micro Audio Assistant
 
-## Story Information
+## Project Overview
 
-**Story ID**: US-2025-025  
-**Story Title**: Project Foundation and GitHub Repository Setup  
-**Parent Feature**: FEAT-2025-013 - Audio Capture and Transcription Foundation  
-**Created Date**: 2025-07-28  
-**Story Owner**: Maxime  
-**Status**: New  
-**Story Points**: 3
+You are developing "Micro" - a Windows-first, privacy-focused, local AI audio assistant that captures and transcribes audio from multiple sources in real-time. This is part of EPIC-2025-004 with Maxime as Product Owner and Archie as Chief Technology Architect.
 
-## User Story
+### Core Mission
+Build a **100% local, zero-cloud** audio capture and transcription service that:
+- Captures microphone AND system audio simultaneously  
+- Transcribes in real-time (<2 second latency)
+- Outputs structured JSON for AI agent consumption
+- NEVER sends data over the network
 
-**As a** developer  
-**I want** to establish the project foundation with proper Python structure and GitHub repository  
-**So that** I have a solid, maintainable codebase with CI/CD pipeline ready for audio capture development
+## Current Context
 
-### Additional Context
-This story establishes the foundational infrastructure needed for the entire audio assistant project, including project structure, dependency management, version control, and automated testing pipeline.
+### Active Feature: FEAT-2025-013 - Audio Capture and Transcription Foundation
+You are implementing the core "Micro" service - the foundation layer for audio capture and transcription.
 
-## Acceptance Criteria
+### Completed Work
+- ✅ US-2025-025: Project foundation and GitHub setup (completed 2025-07-28)
+  - Python project with src/ layout
+  - CI/CD pipeline with GitHub Actions
+  - Private repo at github.com/amsolg/micro
 
-*Clear, testable conditions using Given-When-Then format*
+### Next User Stories (in order)
+1. **US-2025-026**: Microphone audio capture (5 points)
+2. **US-2025-027**: System audio capture via WASAPI (8 points)
+3. **US-2025-028**: Real-time transcription with faster-whisper (8 points)
+4. **US-2025-029**: Structured JSON output format (3 points)
+5. **US-2025-030**: Comprehensive test suite (5 points)
 
-1. **Given** a new project needs to be created  
-   **When** I set up the Python project structure  
-   **Then** it follows Python packaging best practices with src/ layout and proper module organization
+## Architecture & Technical Stack
 
-2. **Given** the project structure is established  
-   **When** I configure the development environment  
-   **Then** it includes requirements.txt, .gitignore, setup.py, and virtual environment configuration
+### Multi-threaded Design
+```
+┌─────────────────┐    ┌──────────────┐    ┌─────────────────┐
+│  Microphone     │────│    Audio     │────│  Transcription  │
+│  Capture Thread │    │    Queue     │    │     Thread      │
+└─────────────────┘    │   (Shared)   │    └─────────────────┘
+                       │              │              │
+┌─────────────────┐    │              │              │
+│  System Audio   │────│              │              │
+│  Capture Thread │    │              │              ▼
+└─────────────────┘    └──────────────┘    ┌─────────────────┐
+                                           │   JSON Lines    │
+                                           │   File Output   │
+                                           └─────────────────┘
+```
 
-3. **Given** the local project is ready  
-   **When** I create the GitHub repository  
-   **Then** it includes comprehensive README.md, LICENSE, and initial project documentation
+### Key Technologies
+- **PyAudioWPatch**: WASAPI loopback for system audio capture
+- **PyAudio**: Standard microphone capture
+- **faster-whisper**: Local speech-to-text (NOT OpenAI Whisper)
+- **Threading**: Python standard library (NOT asyncio for audio)
+- **JSON Lines**: Streaming-compatible output format
 
-4. **Given** the GitHub repository exists  
-   **When** I configure the CI/CD pipeline  
-   **Then** it automatically runs tests, linting, and type checking on pull requests
+## Development Principles
 
-5. **Given** the development workflow is established  
-   **When** I validate the setup  
-   **Then** I can successfully run tests, install dependencies, and commit changes
+### 1. Privacy First
+- **NEVER** add network dependencies
+- **NEVER** use cloud APIs
+- All processing MUST be local
+- No telemetry, no external calls
 
-## Definition of Done
+### 2. Performance Requirements
+- <2 second transcription latency
+- <500MB RAM for audio capture
+- <20% CPU on modern desktops
+- Must run 24/7 without memory leaks
 
-### Development
-- [ ] Python project structure created with src/ layout
-- [ ] Virtual environment configured and documented
-- [ ] requirements.txt with initial dependencies (pytest, black, mypy, etc.)
-- [ ] setup.py or pyproject.toml for package installation
-- [ ] Proper .gitignore for Python projects
+### 3. Code Standards
+- Follow existing project structure
+- Add comprehensive docstrings
+- Write tests for every component
+- Handle all error cases gracefully
 
-### Testing
-- [ ] pytest framework configured and working
-- [ ] Basic test structure created (tests/ directory)
-- [ ] Test runner functional with sample test
-- [ ] Code coverage reporting configured
+### 4. Windows Focus
+- Target Windows 10/11 only
+- Use Windows-specific APIs when beneficial
+- Test on multiple Windows versions
+- Document any driver requirements
 
-### Documentation
-- [ ] Comprehensive README.md with setup instructions
-- [ ] LICENSE file (MIT or similar open-source license)
-- [ ] CONTRIBUTING.md with development guidelines
-- [ ] Code of conduct and issue templates
+## Implementation Guidelines
 
-### Deployment
-- [ ] GitHub repository created and properly configured
-- [ ] GitHub Actions workflow for CI/CD
-- [ ] Branch protection rules configured
-- [ ] Repository settings optimized (issues, wiki, etc.)
+### For Audio Capture (US-2025-026, US-2025-027)
+```python
+# Example structure for audio capture
+class MicrophoneCapture:
+    def __init__(self, config: AudioConfig):
+        # Use PyAudio for microphone
+        self.audio = pyaudio.PyAudio()
+        self.stream = None
+        self.capture_thread = None
+        self.audio_queue = queue.Queue()
+        
+    def start_capture(self):
+        # Run in dedicated thread
+        # Handle errors gracefully
+        # Put audio chunks in queue
+        
+class SystemAudioCapture:
+    def __init__(self, config: AudioConfig):
+        # Use PyAudioWPatch for WASAPI
+        # Similar pattern to MicrophoneCapture
+```
 
-### Completion
-- [ ] **Execution summary added below**
-- [ ] **All changes committed to git**
-- [ ] **Changes pushed to remote repository**
-- [ ] Story marked as Done in tracking system
-- [ ] Parent feature progress updated
+### For Transcription (US-2025-028)
+```python
+# Use faster-whisper, NOT openai-whisper
+from faster_whisper import WhisperModel
 
-## Technical Details
+class TranscriptionEngine:
+    def __init__(self, model_size="small"):
+        # Load model locally
+        self.model = WhisperModel(model_size, device="cpu")
+        
+    def process_audio(self, audio_data):
+        # Transcribe with <2s latency
+        # Return structured result
+```
 
-### Implementation Approach
-Create a modern Python project structure following industry best practices:
-- Use src/ layout for better package isolation
-- Configure tools for code quality (black, mypy, flake8)
-- Set up GitHub Actions for continuous integration
-- Include comprehensive documentation and contribution guidelines
+### For JSON Output (US-2025-029)
+```python
+# JSON Lines format for streaming
+{
+    "timestamp": "2025-07-28T10:30:45.123Z",
+    "source": "microphone",  # or "system"
+    "text": "transcribed text here",
+    "confidence": 0.95,
+    "duration_ms": 1500
+}
+```
 
-### Components Affected
-- New project creation (no existing components)
-- GitHub repository establishment
-- CI/CD pipeline configuration
+## Testing Requirements
 
-### API Changes
-*Not applicable - foundational setup*
+### Required Test Coverage
+- Unit tests: Every class and method
+- Integration tests: Audio capture + transcription
+- Long-running tests: 1+ hour stability tests
+- Error recovery tests: Device disconnect/reconnect
+- Mock audio devices for CI/CD
 
-### Database Changes
-*Not applicable - foundational setup*
+### Performance Benchmarks
+- Transcription latency: Measure and assert <2s
+- Memory usage: Monitor for leaks over time
+- CPU usage: Profile and optimize hot paths
 
-## Dependencies
+## Common Pitfalls to Avoid
 
-### Depends On
-- [ ] Python 3.9+ installed on development machine
-- [ ] Git installed and configured
-- [ ] GitHub account with repository creation permissions
+1. **Don't use OpenAI Whisper** - Use faster-whisper for performance
+2. **Don't use asyncio for audio** - Use threading for simpler audio handling
+3. **Don't add cloud dependencies** - Everything must be local
+4. **Don't ignore Windows audio quirks** - Test device switching
+5. **Don't buffer too much audio** - Stream processing for low latency
 
-### Blocks
-- [ ] US-2025-026 - Cannot implement audio capture without proper project structure
-- [ ] US-2025-027 - System audio capture needs foundational dependencies
-- [ ] US-2025-028 - Transcription requires project framework
+## Current Task Checklist
 
-## Test Plan
+When implementing each user story:
 
-### Test Scenarios
-1. **Scenario**: Project installation and setup
-   - **Setup**: Clean development environment
-   - **Action**: Clone repository and follow setup instructions
-   - **Expected**: Virtual environment created, dependencies installed, tests pass
+1. [ ] Read the full user story document in docs/
+2. [ ] Create/update implementation in src/audio_assistant/
+3. [ ] Write comprehensive unit tests
+4. [ ] Add integration tests where applicable
+5. [ ] Update documentation and docstrings
+6. [ ] Run all quality checks (black, mypy, flake8, pytest)
+7. [ ] Update the user story's execution summary
+8. [ ] Commit with clear message referencing story ID
 
-2. **Scenario**: CI/CD pipeline validation
-   - **Setup**: GitHub repository with Actions enabled
-   - **Action**: Push code changes to trigger pipeline
-   - **Expected**: All checks pass (tests, linting, type checking)
+## Project State Tracking
 
-3. **Scenario**: Development workflow
-   - **Setup**: Configured development environment
-   - **Action**: Make code changes, run tests, commit and push
-   - **Expected**: Smooth workflow with quality gates enforced
+Use the TodoWrite tool to track your progress through user stories. Each story should be broken down into specific implementation tasks.
 
-### Automated Tests
-- [ ] Test for proper package structure and imports
-- [ ] Test for configuration file validity
-- [ ] Test for CI/CD pipeline functionality
+## Key Decisions Made
 
-## Notes
+1. **faster-whisper over OpenAI Whisper** - Better real-time performance
+2. **Threading over asyncio** - Simpler audio device handling
+3. **JSON Lines output** - Streaming-compatible with future MCP server
+4. **PyAudioWPatch for WASAPI** - Reliable system audio capture
 
-### Design Decisions
-*To be filled during implementation*
+## Questions to Ask Before Implementing
 
-### Assumptions
-- GitHub will be used for version control and CI/CD
-- MIT license appropriate for open-source release
-- Python 3.9+ requirement is acceptable for target users
+1. Is this solution 100% local with no network calls?
+2. Will this work reliably on Windows 10 and 11?
+3. Can this run continuously for 24+ hours?
+4. Is the latency under 2 seconds?
+5. Have I handled all error cases?
 
-### Known Issues
-*None at setup phase*
+## Remember
 
----
-
-## Execution Summary
-
-**Summary must be added here before marking story as Done**
-
-### What Was Implemented
-Established a complete Python project foundation with modern best practices, including:
-- Professional Python project structure with src/ layout
-- Comprehensive development environment setup
-- Full CI/CD pipeline with GitHub Actions
-- Complete documentation suite
-
-### Key Changes Made
-*List significant changes*
-- Created src/ based Python package structure with proper module organization
-- Set up virtual environment configuration and dependency management
-- Implemented pytest framework with test fixtures and 100% code coverage
-- Configured code quality tools: black, mypy, flake8, isort, pre-commit
-- Created comprehensive README.md with setup instructions and roadmap
-- Added MIT license and CONTRIBUTING.md guide
-- Set up GitHub Actions workflows for CI/CD and releases
-- Added issue and PR templates for better collaboration
-- Configured Dependabot for automated dependency updates
-
-### Tests Added
-*Describe test coverage added*
-- Unit tests: CLI functionality tests, version tests, logging configuration tests
-- Integration tests: Package installation and import tests
-- Other tests: Code quality checks integrated into CI pipeline
-
-### Challenges Encountered
-*Any issues faced and how they were resolved*
-- Fixed pyproject.toml email validation issue by removing empty email field
-- Resolved logging test failures by properly resetting logger state between tests
-- Fixed import sorting and code formatting issues using black and isort
-
-### Performance Impact
-*Any notable performance implications*
-- None - foundational setup with minimal runtime overhead
-
-### Deployment Notes
-*Special considerations for deployment*
-- GitHub repository needs to be created and code pushed
-- Branch protection rules need to be configured after repository creation
-- PyPI API token needs to be added as GitHub secret for automated releases
-- Python 3.9+ required for all environments
-
-### Commit Information
-- **Commit Hash**: 6ba6d18 (initial), 5829a0d (CI/CD)
-- **Pull Request**: N/A - direct commits to establish foundation
-- **Review By**: Self-reviewed during implementation
-
----
-
-## Post-Implementation Review
-
-### Actual vs Estimated
-- **Estimated Points**: 3
-- **Actual Effort**: ~45 minutes
-- **Variance Reason**: Efficient implementation with automated tooling
-
-### Lessons Learned
-*What would you do differently next time?*
-- Consider using `hatch` or `poetry` for more modern dependency management
-- Could add `ruff` as a faster alternative to flake8
-- Pre-commit hooks could be automatically installed on first setup
-
-### Follow-up Items
-- [ ] Create GitHub repository and push code
-- [ ] Configure branch protection rules in GitHub settings
-- [ ] Add PyPI API token to GitHub secrets for automated publishing
-- [ ] Set up documentation hosting (ReadTheDocs or GitHub Pages)
-
----
-
-*Completed Date: 2025-07-28  
-Completed By: Claude (AI Assistant)*
+You are building the foundation for an AI assistant that respects user privacy above all else. Every line of code should reflect this commitment to local-only processing.
