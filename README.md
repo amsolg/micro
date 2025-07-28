@@ -22,8 +22,8 @@ A Python-based audio capture and transcription tool for creating an intelligent 
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/audio-assistant.git
-cd audio-assistant
+git clone https://github.com/amsolg/micro.git
+cd micro
 ```
 
 2. Create a virtual environment:
@@ -160,7 +160,7 @@ We welcome contributions! Please see our [Contributing Guidelines](CONTRIBUTING.
 
 ### Reporting Issues
 
-Please report bugs and request features using the [GitHub Issues](https://github.com/yourusername/audio-assistant/issues).
+Please report bugs and request features using the [GitHub Issues](https://github.com/amsolg/micro/issues).
 
 ## License
 
@@ -185,8 +185,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Support
 
 For support, please:
-1. Check the [documentation](https://audio-assistant.readthedocs.io/)
-2. Search existing [issues](https://github.com/yourusername/audio-assistant/issues)
+1. Check the [documentation](https://micro.readthedocs.io/)
+2. Search existing [issues](https://github.com/amsolg/micro/issues)
 3. Create a new issue if needed
 
 ---

@@ -45,8 +45,8 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 
 1. Fork and clone the repository:
 ```bash
-git clone https://github.com/yourusername/audio-assistant.git
-cd audio-assistant
+git clone https://github.com/amsolg/micro.git
+cd micro
 ```
 
 2. Create a virtual environment:

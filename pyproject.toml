@@ -46,8 +46,8 @@ docs = [
 audio-assistant = "audio_assistant.cli:main"
 
 [project.urls]
-"Homepage" = "https://github.com/yourusername/audio-assistant"
-"Bug Tracker" = "https://github.com/yourusername/audio-assistant/issues"
+"Homepage" = "https://github.com/amsolg/micro"
+"Bug Tracker" = "https://github.com/amsolg/micro/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
