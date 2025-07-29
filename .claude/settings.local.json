@@ -13,7 +13,12 @@
       "Bash(venv/Scripts/python.exe -m flake8:*)",
       "Bash(venv/Scripts/python.exe -m mypy:*)",
       "Bash(venv/Scripts/python.exe -m isort:*)",
-      "Bash(venv/Scripts/python.exe -m:*)"
+      "Bash(venv/Scripts/python.exe -m:*)",
+      "Bash(gh:*)",
+      "Bash(git push:*)",
+      "Bash(timeout:*)",
+      "Bash(grep:*)",
+      "WebFetch(domain:github.com)"
     ],
     "deny": []
   }

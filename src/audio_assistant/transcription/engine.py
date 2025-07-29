@@ -1,0 +1,848 @@
+"""Real-time audio transcription engine using faster-whisper."""
+
+import logging
+import queue
+import threading
+import time
+import numpy as np
+from dataclasses import dataclass
+from typing import Optional, Generator, Union, List, Callable
+import struct
+import librosa
+
+from faster_whisper import WhisperModel
+from faster_whisper.transcribe import Segment
+
+from .config import TranscriptionConfig
+from ..audio.config import AudioConfig
+from ..audio.microphone import MicrophoneCapture
+from ..audio.system import SystemAudioCapture
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class TranscriptionSegment:
+    """A segment of transcribed audio with metadata.
+    
+    This class represents a single transcription result from the speech-to-text
+    engine, including the text, confidence scores, timing information, and
+    source audio information.
+    """
+    
+    text: str  # Transcribed text content
+    confidence: float  # Average confidence score (0.0-1.0)
+    source: str  # Audio source: "microphone" or "system" 
+    timestamp: float  # Unix timestamp when transcription was created
+    start_time: float  # Start time within audio chunk (seconds)
+    end_time: float  # End time within audio chunk (seconds)
+    duration_ms: int  # Duration of audio segment in milliseconds
+    language: Optional[str] = None  # Detected language (if available)
+    
+    def __post_init__(self) -> None:
+        """Validate segment data after initialization."""
+        if not 0.0 <= self.confidence <= 1.0:
+            raise ValueError(f"Confidence must be 0.0-1.0, got {self.confidence}")
+        if self.duration_ms < 0:
+            raise ValueError(f"Duration must be >= 0, got {self.duration_ms}")
+        if self.end_time < self.start_time:
+            raise ValueError(f"End time ({self.end_time}) must be >= start time ({self.start_time})")
+        if self.source not in ("microphone", "system"):
+            raise ValueError(f"Source must be 'microphone' or 'system', got '{self.source}'")
+    
+    @property
+    def words_per_second(self) -> float:
+        """Calculate words per second for this segment.
+        
+        Returns:
+            Words per second, or 0.0 if duration is too short.
+        """
+        if self.duration_ms < 100:  # Less than 100ms
+            return 0.0
+        
+        word_count = len(self.text.split())
+        duration_seconds = self.duration_ms / 1000.0
+        return word_count / duration_seconds
+    
+    def to_dict(self) -> dict:
+        """Convert segment to dictionary for JSON serialization.
+        
+        Returns:
+            Dictionary representation of the segment.
+        """
+        return {
+            "text": self.text,
+            "confidence": self.confidence,
+            "source": self.source,
+            "timestamp": self.timestamp,
+            "start_time": self.start_time,
+            "end_time": self.end_time,
+            "duration_ms": self.duration_ms,
+            "language": self.language,
+            "words_per_second": self.words_per_second,
+        }
+
+
+class TranscriptionEngine:
+    """Real-time audio transcription using faster-whisper.
+    
+    This engine processes audio data from microphone and system audio sources
+    in real-time, providing low-latency speech-to-text transcription with
+    confidence scoring and error handling.
+    """
+    
+    def __init__(self, config: TranscriptionConfig) -> None:
+        """Initialize the transcription engine.
+        
+        Args:
+            config: Transcription configuration settings.
+            
+        Raises:
+            RuntimeError: If model initialization fails.
+        """
+        self.config = config
+        self.config.validate()
+        
+        # Model and processing state
+        self._model: Optional[WhisperModel] = None
+        self._is_processing = False
+        self._stop_event = threading.Event()
+        
+        # Audio sources
+        self._mic_capture: Optional[MicrophoneCapture] = None
+        self._system_capture: Optional[SystemAudioCapture] = None
+        
+        # Processing threads
+        self._mic_thread: Optional[threading.Thread] = None
+        self._system_thread: Optional[threading.Thread] = None
+        
+        # Advanced VAD for better speech detection
+        self._vad_model = None
+        
+        # Result queues
+        self._result_queue: queue.Queue = queue.Queue()
+        self._mic_callback: Optional[Callable[[TranscriptionSegment], None]] = None
+        self._system_callback: Optional[Callable[[TranscriptionSegment], None]] = None
+        
+        # Statistics
+        self._stats = {
+            "mic_chunks_processed": 0,
+            "system_chunks_processed": 0,
+            "total_transcription_time": 0.0,
+            "model_load_time": 0.0,
+            "start_time": None,
+        }
+        
+        logger.info(f"TranscriptionEngine initialized with config: {config.to_dict()}")
+    
+    def initialize_model(self) -> None:
+        """Initialize the faster-whisper model.
+        
+        This method loads the model and should be called before starting
+        transcription processing. Model loading can take several seconds
+        on first run.
+        
+        Raises:
+            RuntimeError: If model loading fails.
+        """
+        if self._model is not None:
+            logger.debug("Model already initialized")
+            return
+        
+        logger.info(f"Loading faster-whisper model: {self.config.model_size}")
+        start_time = time.time()
+        
+        try:
+            # Auto-detect device and compute type like internet examples
+            import torch
+            
+            if self.config.device == "auto":
+                device = "cuda" if torch.cuda.is_available() else "cpu"
+            else:
+                device = self.config.device
+                
+            if self.config.compute_type == "auto":
+                compute_type = "float16" if device == "cuda" else "int8"
+            else:
+                compute_type = self.config.compute_type
+                
+            logger.info(f"Using device: {device}, compute_type: {compute_type}")
+            
+            # Initialize model with fallback compute types
+            compute_types_to_try = [compute_type]
+            
+            # Add fallback compute types if the primary one fails
+            if compute_type == "float16":
+                compute_types_to_try.extend(["int8", "float32"])
+            elif compute_type == "int8":
+                compute_types_to_try.append("float32")
+            
+            model_error = None
+            for compute_type in compute_types_to_try:
+                try:
+                    logger.info(f"Attempting to load model with compute_type: {compute_type}")
+                    self._model = WhisperModel(
+                        self.config.model_size,
+                        device=device,
+                        compute_type=compute_type,
+                        download_root=self.config.download_root,
+                        local_files_only=self.config.local_files_only,
+                    )
+                    logger.info(f"Model loaded successfully with compute_type: {compute_type}")
+                    break
+                except Exception as e:
+                    model_error = e
+                    logger.warning(f"Failed to load model with compute_type {compute_type}: {e}")
+                    continue
+            
+            if self._model is None:
+                raise RuntimeError(f"Failed to load model with any compute type. Last error: {model_error}")
+            
+            load_time = time.time() - start_time
+            self._stats["model_load_time"] = load_time
+            
+            logger.info(f"Model loaded successfully in {load_time:.2f}s")
+            logger.info(f"Estimated memory usage: {self.config.estimated_memory_mb}MB")
+            
+        except Exception as e:
+            raise RuntimeError(f"Failed to load transcription model: {e}") from e
+    
+    def _initialize_vad(self) -> None:
+        """Initialize advanced VAD system."""
+        try:
+            # Try to load Silero VAD
+            import torch
+            model, utils = torch.hub.load(
+                repo_or_dir='snakers4/silero-vad',
+                model='silero_vad',
+                force_reload=False,
+                onnx=False
+            )
+            self._vad_model = model
+            self._vad_model.eval()
+            logger.info("Advanced Silero VAD loaded successfully")
+        except Exception as e:
+            logger.warning(f"Failed to load Silero VAD: {e}. Using basic energy VAD.")
+            self._vad_model = None
+    
+    def set_audio_sources(
+        self, 
+        mic_capture: Optional[MicrophoneCapture] = None,
+        system_capture: Optional[SystemAudioCapture] = None
+    ) -> None:
+        """Set audio sources for transcription.
+        
+        Args:
+            mic_capture: Microphone capture instance (optional).
+            system_capture: System audio capture instance (optional).
+        """
+        self._mic_capture = mic_capture
+        self._system_capture = system_capture
+        
+        sources = []
+        if mic_capture:
+            sources.append("microphone")
+        if system_capture:
+            sources.append("system")
+        
+        logger.info(f"Audio sources configured: {', '.join(sources) if sources else 'none'}")
+    
+    def set_callbacks(
+        self,
+        mic_callback: Optional[Callable[[TranscriptionSegment], None]] = None,
+        system_callback: Optional[Callable[[TranscriptionSegment], None]] = None
+    ) -> None:
+        """Set callbacks for real-time transcription results.
+        
+        Args:
+            mic_callback: Callback for microphone transcription results.
+            system_callback: Callback for system audio transcription results.
+        """
+        self._mic_callback = mic_callback
+        self._system_callback = system_callback
+        logger.debug(f"Callbacks configured: mic={mic_callback is not None}, system={system_callback is not None}")
+    
+    def start_processing(self) -> None:
+        """Start real-time transcription processing.
+        
+        This method starts background threads to process audio from the
+        configured sources. The initialize_model() method must be called
+        first.
+        
+        Raises:
+            RuntimeError: If model is not initialized or processing is already active.
+        """
+        if self._model is None:
+            raise RuntimeError("Model not initialized. Call initialize_model() first.")
+        
+        if self._is_processing:
+            logger.warning("Transcription processing is already active")
+            return
+        
+        logger.info("Starting transcription processing...")
+        
+        # Reset stop event and statistics
+        self._stop_event.clear()
+        self._stats["start_time"] = time.time()
+        self._stats["mic_chunks_processed"] = 0
+        self._stats["system_chunks_processed"] = 0
+        self._stats["total_transcription_time"] = 0.0
+        
+        # Initialize advanced VAD
+        self._initialize_vad()
+        
+        # Start processing threads
+        if self._mic_capture:
+            self._mic_thread = threading.Thread(
+                target=self._process_microphone_audio,
+                name="MicrophoneTranscription",
+                daemon=True
+            )
+            self._mic_thread.start()
+            logger.debug("Microphone transcription thread started")
+        
+        if self._system_capture:
+            self._system_thread = threading.Thread(
+                target=self._process_system_audio,
+                name="SystemAudioTranscription", 
+                daemon=True
+            )
+            self._system_thread.start()
+            logger.debug("System audio transcription thread started")
+        
+        self._is_processing = True
+        logger.info("Transcription processing started successfully")
+    
+    def stop_processing(self) -> None:
+        """Stop transcription processing and cleanup threads."""
+        if not self._is_processing:
+            logger.debug("Transcription processing is not active")
+            return
+        
+        logger.info("Stopping transcription processing...")
+        
+        # Signal threads to stop
+        self._stop_event.set()
+        
+        # Wait for threads to finish
+        if self._mic_thread and self._mic_thread.is_alive():
+            self._mic_thread.join(timeout=5.0)
+            if self._mic_thread.is_alive():
+                logger.warning("Microphone transcription thread did not stop within timeout")
+        
+        if self._system_thread and self._system_thread.is_alive():
+            self._system_thread.join(timeout=5.0)
+            if self._system_thread.is_alive():
+                logger.warning("System audio transcription thread did not stop within timeout")
+        
+        self._is_processing = False
+        
+        # Log final statistics
+        if self._stats["start_time"]:
+            total_time = time.time() - self._stats["start_time"]
+            logger.info(
+                f"Transcription stopped. Processed {self._stats['mic_chunks_processed']} mic chunks "
+                f"and {self._stats['system_chunks_processed']} system chunks in {total_time:.2f}s"
+            )
+    
+    def get_transcription_results(self) -> queue.Queue:
+        """Get the queue containing transcription results.
+        
+        Returns:
+            Queue containing TranscriptionSegment objects.
+        """
+        return self._result_queue
+    
+    def is_processing(self) -> bool:
+        """Check if transcription processing is active.
+        
+        Returns:
+            True if processing is active, False otherwise.
+        """
+        return self._is_processing
+    
+    def get_statistics(self) -> dict:
+        """Get transcription processing statistics.
+        
+        Returns:
+            Dictionary containing processing statistics.
+        """
+        stats = self._stats.copy()
+        if stats["start_time"]:
+            stats["uptime_seconds"] = time.time() - stats["start_time"]
+        
+        # Add VAD information
+        stats["vad_enabled"] = self._vad_model is not None
+        
+        return stats
+    
+    def _process_microphone_audio(self) -> None:
+        """Process audio from microphone using advanced VAD."""
+        logger.info("Starting microphone audio processing with advanced VAD")
+        
+        if not self._mic_capture:
+            logger.error("No microphone capture configured")
+            return
+        
+        audio_queue = self._mic_capture.get_audio_queue()
+        accumulated_audio = bytearray()
+        
+        while not self._stop_event.is_set():
+            try:
+                # Get audio chunk with timeout
+                try:
+                    audio_chunk_bytes = audio_queue.get(timeout=1.0)
+                except queue.Empty:
+                    continue
+                
+                accumulated_audio.extend(audio_chunk_bytes)
+                
+                # Process when we have ~2 seconds of audio (better for advanced VAD)
+                # Microphone: 44.1kHz mono 16-bit = 2 bytes per sample
+                # 2 seconds = 44100 * 2 * 2 = 176,400 bytes
+                if len(accumulated_audio) >= 176400:  # ~2 seconds
+                    # Convert and preprocess audio
+                    audio_array = self._preprocess_audio_chunk(
+                        bytes(accumulated_audio),
+                        channels=1,
+                        bit_depth=16,
+                        source_sample_rate=44100
+                    )
+                    
+                    # Use advanced VAD to check if audio contains speech
+                    if self._contains_speech(audio_array):
+                        logger.info(f"Speech detected in microphone audio: {len(audio_array)} samples")
+                        self._transcribe_preprocessed_audio(audio_array, "microphone")
+                        self._stats["mic_chunks_processed"] += 1
+                    
+                    accumulated_audio.clear()
+                
+            except Exception as e:
+                logger.error(f"Error processing microphone audio: {e}")
+                # Continue processing other chunks
+        
+        logger.info("Microphone audio processing ended")
+    
+    def _process_system_audio(self) -> None:
+        """Process audio from system capture using advanced VAD."""
+        logger.info("Starting system audio processing with advanced VAD")
+        
+        if not self._system_capture:
+            logger.error("No system capture configured")
+            return
+        
+        audio_queue = self._system_capture.get_audio_queue()
+        accumulated_audio = bytearray()
+        
+        while not self._stop_event.is_set():
+            try:
+                # Get audio chunk with timeout
+                try:
+                    audio_chunk_bytes = audio_queue.get(timeout=1.0)
+                except queue.Empty:
+                    continue
+                
+                accumulated_audio.extend(audio_chunk_bytes)
+                
+                # Process when we have ~2 seconds of audio (better for advanced VAD)
+                # System audio: 48kHz stereo 16-bit = 4 bytes per sample
+                # 2 seconds = 48000 * 2 * 2 * 2 = 384,000 bytes
+                if len(accumulated_audio) >= 384000:  # ~2 seconds
+                    # Convert and preprocess audio
+                    audio_array = self._preprocess_audio_chunk(
+                        bytes(accumulated_audio),
+                        channels=2,
+                        bit_depth=16,
+                        source_sample_rate=48000
+                    )
+                    
+                    # Use advanced VAD to check if audio contains speech
+                    if self._contains_speech(audio_array):
+                        logger.info(f"Speech detected in system audio: {len(audio_array)} samples")
+                        self._transcribe_preprocessed_audio(audio_array, "system")
+                        self._stats["system_chunks_processed"] += 1
+                    
+                    accumulated_audio.clear()
+                
+            except Exception as e:
+                logger.error(f"Error processing system audio: {e}")
+                # Continue processing other chunks
+        
+        logger.info("System audio processing ended")
+    
+    def _transcribe_audio_chunk(
+        self, 
+        audio_data: bytes, 
+        source: str,
+        sample_rate: int,
+        channels: int,
+        bit_depth: int
+    ) -> None:
+        """Transcribe a chunk of audio data.
+        
+        Args:
+            audio_data: Raw audio data as bytes.
+            source: Audio source ("microphone" or "system").
+            sample_rate: Audio sample rate in Hz.
+            channels: Number of audio channels.
+            bit_depth: Bit depth (8, 16, 24, or 32).
+        """
+        min_length = self.config.min_audio_length_ms * sample_rate * channels * (bit_depth // 8) // 1000
+        logger.info(f"Transcribing {source} audio: {len(audio_data)} bytes (min: {min_length} bytes)")
+        
+        if len(audio_data) < min_length:
+            logger.info(f"Skipping short audio chunk from {source}: {len(audio_data)} bytes < {min_length}")
+            return
+        
+        start_time = time.time()
+        
+        try:
+            # Convert audio data to numpy array
+            audio_array = self._convert_audio_to_array(audio_data, channels, bit_depth)
+            
+            # Simple silence check - let Whisper's VAD handle the rest
+            max_amplitude = np.max(np.abs(audio_array))
+            
+            # Only skip truly silent audio (all zeros)
+            if max_amplitude == 0.0:
+                return
+            
+            logger.info(f"Transcribing {source} audio: {max_amplitude:.3f} amplitude")
+            
+            # Transcribe like internet examples - simpler parameters
+            segments, info = self._model.transcribe(
+                audio_array,
+                beam_size=self.config.beam_size,
+                language=None,  # Auto-detect language like examples
+                condition_on_previous_text=False,  # Like examples
+                vad_filter=self.config.vad_filter,
+                vad_parameters=dict(
+                    threshold=self.config.vad_threshold,
+                    min_silence_duration_ms=self.config.min_silence_duration_ms,
+                    speech_pad_ms=400  # Like examples
+                )
+            )
+            
+            # Process transcription segments
+            segments_list = list(segments)
+            logger.info(f"Got {len(segments_list)} transcription segments from {source}")
+            
+            for i, segment in enumerate(segments_list):
+                logger.info(f"Processing segment {i+1}/{len(segments_list)}: '{segment.text.strip()}'")
+                if segment.text.strip():  # Only process non-empty segments
+                    # Convert log probability to confidence (0.0-1.0)
+                    avg_logprob = getattr(segment, 'avg_logprob', -1.0)
+                    # Clamp log prob to reasonable range and convert to confidence
+                    # Log probs are typically negative, more negative = lower confidence
+                    confidence = max(0.0, min(1.0, (avg_logprob + 3.0) / 3.0))  # Map [-3,0] to [0,1]
+                    
+                    transcription_segment = TranscriptionSegment(
+                        text=segment.text.strip(),
+                        confidence=confidence,
+                        source=source,
+                        timestamp=time.time(),
+                        start_time=segment.start,
+                        end_time=segment.end,
+                        duration_ms=int((segment.end - segment.start) * 1000),
+                        language=info.language if hasattr(info, 'language') else None,
+                    )
+                    
+                    logger.info(f"Created transcription segment: '{transcription_segment.text}' from {source}")
+                    
+                    # Add to result queue
+                    try:
+                        self._result_queue.put_nowait(transcription_segment)
+                        logger.debug(f"Added segment to result queue")
+                    except queue.Full:
+                        logger.warning(f"Transcription result queue full, dropping {source} segment")
+                    
+                    # Call appropriate callback
+                    if source == "microphone" and self._mic_callback:
+                        try:
+                            logger.info(f"Calling microphone callback with: '{transcription_segment.text}'")
+                            self._mic_callback(transcription_segment)
+                        except Exception as e:
+                            logger.error(f"Error in microphone callback: {e}")
+                    elif source == "system" and self._system_callback:
+                        try:
+                            logger.info(f"Calling system callback with: '{transcription_segment.text}'")
+                            self._system_callback(transcription_segment)
+                        except Exception as e:
+                            logger.error(f"Error in system callback: {e}")
+                    
+                    transcription_time = time.time() - start_time
+                    self._stats["total_transcription_time"] += transcription_time
+                    
+                    logger.info(
+                        f"Transcribed {source} audio: '{transcription_segment.text}' "
+                        f"(conf={transcription_segment.confidence:.2f}, {transcription_time:.2f}s)"
+                    )
+                else:
+                    logger.info(f"Skipping empty segment {i+1}: '{segment.text}'")
+        
+        except Exception as e:
+            logger.error(f"Error transcribing {source} audio: {e}")
+    
+    def _preprocess_audio_chunk(
+        self, 
+        audio_data: bytes, 
+        channels: int, 
+        bit_depth: int,
+        source_sample_rate: int
+    ) -> np.ndarray:
+        """Preprocess raw audio bytes to 16kHz mono float32 format.
+        
+        This method implements the critical preprocessing steps recommended by Gemini:
+        1. Convert bytes to numpy array
+        2. Normalize to [-1, 1] range  
+        3. Convert stereo to mono if needed
+        4. Resample to 16kHz (required by Whisper and optimal for VAD)
+        
+        Args:
+            audio_data: Raw audio data as bytes.
+            channels: Number of audio channels.
+            bit_depth: Bit depth (8, 16, 24, or 32).
+            source_sample_rate: Original sample rate.
+            
+        Returns:
+            Preprocessed audio as numpy array (16kHz, mono, float32, [-1,1]).
+        """
+        # Convert bytes to numpy array
+        audio_array = self._convert_audio_to_array(audio_data, channels, bit_depth)
+        
+        # Resample to 16kHz if needed (critical for Whisper and VAD)
+        if source_sample_rate != 16000:
+            audio_array = librosa.resample(
+                audio_array,
+                orig_sr=source_sample_rate,
+                target_sr=16000
+            )
+        
+        return audio_array
+    
+    def _transcribe_preprocessed_audio(
+        self,
+        audio_array: np.ndarray,
+        source: str
+    ) -> None:
+        """Transcribe preprocessed audio array.
+        
+        Args:
+            audio_array: Preprocessed audio (16kHz, mono, float32, [-1,1]).
+            source: Audio source ("microphone" or "system").
+        """
+        min_length_samples = int(16000 * self.config.min_audio_length_ms / 1000)
+        
+        if len(audio_array) < min_length_samples:
+            logger.debug(f"Skipping short audio from {source}: {len(audio_array)} samples")
+            return
+        
+        start_time = time.time()
+        
+        try:
+            # Check for silence (but let Whisper/VAD make the final decision)
+            max_amplitude = np.max(np.abs(audio_array))
+            if max_amplitude == 0.0:
+                logger.debug(f"Skipping silent audio from {source}")
+                return
+            
+            logger.info(f"Transcribing {source}: {len(audio_array)} samples, max_amp={max_amplitude:.3f}")
+            
+            # Use faster-whisper with built-in VAD disabled (we did our own advanced VAD)
+            segments, info = self._model.transcribe(
+                audio_array,
+                beam_size=self.config.beam_size,
+                language=None,  # Auto-detect
+                condition_on_previous_text=True,  # Enable context for better accuracy
+                vad_filter=False,  # Disable built-in VAD - we already filtered with advanced VAD
+                word_timestamps=False,  # Disable for speed
+                initial_prompt=None
+            )
+            
+            # Process results
+            segments_list = list(segments)
+            logger.info(f"Whisper returned {len(segments_list)} segments from {source}")
+            
+            for i, segment in enumerate(segments_list):
+                if segment.text.strip():  # Only process non-empty segments
+                    # Convert log probability to confidence
+                    avg_logprob = getattr(segment, 'avg_logprob', -1.0)
+                    confidence = max(0.0, min(1.0, (avg_logprob + 3.0) / 3.0))
+                    
+                    transcription_segment = TranscriptionSegment(
+                        text=segment.text.strip(),
+                        confidence=confidence,
+                        source=source,
+                        timestamp=time.time(),
+                        start_time=segment.start,
+                        end_time=segment.end,
+                        duration_ms=int((segment.end - segment.start) * 1000),
+                        language=info.language if hasattr(info, 'language') else None,
+                    )
+                    
+                    # Add to result queue
+                    try:
+                        self._result_queue.put_nowait(transcription_segment)
+                    except queue.Full:
+                        logger.warning(f"Result queue full, dropping {source} segment")
+                    
+                    # Call callback
+                    callback = self._system_callback if source == "system" else self._mic_callback
+                    if callback:
+                        try:
+                            callback(transcription_segment)
+                        except Exception as e:
+                            logger.error(f"Error in {source} callback: {e}")
+                    
+                    transcription_time = time.time() - start_time
+                    self._stats["total_transcription_time"] += transcription_time
+                    
+                    logger.info(
+                        f"✓ {source}: '{transcription_segment.text}' "
+                        f"(conf={confidence:.2f}, {transcription_time:.2f}s)"
+                    )
+        
+        except Exception as e:
+            logger.error(f"Error transcribing {source} audio: {e}")
+    
+    def _convert_audio_to_array(self, audio_data: bytes, channels: int, bit_depth: int) -> np.ndarray:
+        """Convert raw audio bytes to numpy array.
+        
+        Args:
+            audio_data: Raw audio data as bytes.
+            channels: Number of audio channels.
+            bit_depth: Bit depth (8, 16, 24, or 32).
+            
+        Returns:
+            Numpy array containing audio samples.
+            
+        Raises:
+            ValueError: If bit_depth is not supported.
+        """
+        # Determine numpy dtype based on bit depth
+        if bit_depth == 8:
+            dtype = np.uint8
+            offset = 128  # Convert unsigned to signed
+        elif bit_depth == 16:
+            dtype = np.int16
+            offset = 0
+        elif bit_depth == 24:
+            # 24-bit audio needs special handling
+            # Convert to 32-bit and then normalize
+            dtype = np.int32
+            offset = 0
+        elif bit_depth == 32:
+            dtype = np.int32
+            offset = 0
+        else:
+            raise ValueError(f"Unsupported bit depth: {bit_depth}")
+        
+        # Convert bytes to numpy array
+        if bit_depth == 24:
+            # Special handling for 24-bit audio
+            # Each sample is 3 bytes, need to pad to 4 bytes
+            sample_count = len(audio_data) // 3
+            padded_data = bytearray()
+            for i in range(sample_count):
+                # Get 3 bytes and pad with 0 to make 4 bytes (little-endian)
+                sample_bytes = audio_data[i*3:(i+1)*3]
+                padded_data.extend(sample_bytes + b'\x00')
+            audio_array = np.frombuffer(padded_data, dtype=np.int32)
+        else:
+            audio_array = np.frombuffer(audio_data, dtype=dtype)
+        
+        # Convert to signed if needed
+        if bit_depth == 8:
+            audio_array = audio_array.astype(np.int16) - offset
+        
+        # Convert to float32 and normalize to [-1, 1]
+        if bit_depth == 8:
+            audio_array = audio_array.astype(np.float32) / 128.0
+        elif bit_depth == 16:
+            audio_array = audio_array.astype(np.float32) / 32768.0
+        elif bit_depth == 24:
+            audio_array = audio_array.astype(np.float32) / 8388608.0  # 2^23
+        elif bit_depth == 32:
+            audio_array = audio_array.astype(np.float32) / 2147483648.0  # 2^31
+        
+        # Handle multi-channel audio by taking the mean
+        if channels > 1:
+            audio_array = audio_array.reshape(-1, channels)
+            audio_array = np.mean(audio_array, axis=1)
+        
+        return audio_array
+    
+    def _contains_speech(self, audio_array: np.ndarray) -> bool:
+        """Check if audio contains speech using advanced VAD.
+        
+        Args:
+            audio_array: Preprocessed audio (16kHz, mono, float32, [-1,1]).
+            
+        Returns:
+            True if speech is detected, False otherwise.
+        """
+        try:
+            # Basic silence check first
+            max_amplitude = np.max(np.abs(audio_array))
+            if max_amplitude < 0.01:  # Very quiet audio
+                return False
+            
+            # Use advanced Silero VAD if available
+            if self._vad_model is not None:
+                import torch
+                
+                # Silero VAD expects 512 samples (32ms) at 16kHz
+                # Process audio in 512-sample windows and check for speech in any window
+                window_size = 512
+                step_size = 256  # 50% overlap
+                speech_count = 0
+                total_windows = 0
+                
+                for i in range(0, len(audio_array) - window_size + 1, step_size):
+                    window = audio_array[i:i + window_size]
+                    
+                    # Convert to torch tensor
+                    audio_tensor = torch.from_numpy(window)
+                    
+                    try:
+                        # Get VAD confidence for this window
+                        confidence = self._vad_model(audio_tensor, 16000).item()
+                        
+                        # Dynamic threshold based on audio characteristics
+                        window_amplitude = np.max(np.abs(window))
+                        if window_amplitude < 0.05:
+                            threshold = 0.3  # Lower threshold for quiet audio
+                        elif window_amplitude > 0.3:
+                            threshold = 0.6  # Higher threshold for loud audio
+                        else:
+                            threshold = 0.5  # Standard threshold
+                        
+                        if confidence > threshold:
+                            speech_count += 1
+                        
+                        total_windows += 1
+                        
+                    except Exception as window_error:
+                        # Skip this window if there's an error
+                        continue
+                
+                # Consider speech detected if at least 20% of windows contain speech
+                if total_windows > 0:
+                    speech_ratio = speech_count / total_windows
+                    logger.debug(f"VAD analysis: {speech_count}/{total_windows} windows contain speech ({speech_ratio:.2f})")
+                    return speech_ratio > 0.2
+                else:
+                    # Fall back to energy detection if no windows processed
+                    rms = np.sqrt(np.mean(audio_array ** 2))
+                    return rms > 0.02
+            
+            else:
+                # Fallback to energy-based detection
+                rms = np.sqrt(np.mean(audio_array ** 2))
+                return rms > 0.02  # Basic energy threshold
+                
+        except Exception as e:
+            logger.warning(f"Error in VAD processing: {e}")
+            # Fallback to basic energy detection
+            rms = np.sqrt(np.mean(audio_array ** 2))
+            return rms > 0.02

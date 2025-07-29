@@ -1,5 +1,12 @@
 # Core dependencies
-# (none yet - will be added for audio capture)
+pyaudio>=0.2.11
+PyAudioWPatch>=0.2.12.5  # For WASAPI loopback audio capture
+dearpygui>=1.10.1
+faster-whisper>=0.10.0  # For local speech-to-text transcription
+numpy>=1.24.0  # For audio data processing
+silero-vad>=4.0.0  # For advanced voice activity detection
+librosa>=0.10.0  # For audio resampling and preprocessing
+torch>=2.0.0  # Required for silero-vad
 
 # Development dependencies
 pytest>=7.4.0
