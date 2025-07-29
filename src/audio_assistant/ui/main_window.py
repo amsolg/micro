@@ -330,8 +330,12 @@ class MicroAudioUI:
         with dpg.group(horizontal=True):
             dpg.add_text("Model Size:")
             dpg.add_combo(
-                items=["tiny.en", "base.en", "small.en", "medium.en", "medium", "large", "large-v2", "large-v3"],
-                default_value="small.en",
+                items=[
+                    "tiny.en", "base", "small", "medium.en", 
+                    "large-v1", "large-v2", "large-v3",
+                    "distil-large-v2", "distil-large-v3"
+                ],
+                default_value="base",
                 width=150,
                 tag="model_size_combo"
             )
