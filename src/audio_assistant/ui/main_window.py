@@ -809,11 +809,17 @@ class MicroAudioUI:
         if self.mic_active and self.mic_capture:
             logger.debug(f"Updating mic display - active: {self.mic_active}")
             self._update_source_display("mic", self.mic_capture, self.mic_stats, self.mic_audio_data)
+        elif self.transcription_active and self.transcription_engine and self.transcription_engine._mic_capture:
+            # Update queue count even when capture is stopped but transcription is active
+            self._update_queue_count_only("mic", self.transcription_engine._mic_capture)
         
-        # Update system audio display (placeholder)
+        # Update system audio display
         if self.system_active and self.system_capture:
             logger.debug(f"Updating system display - active: {self.system_active}")
             self._update_source_display("system", self.system_capture, self.system_stats, self.system_audio_data)
+        elif self.transcription_active and self.transcription_engine and self.transcription_engine._system_capture:
+            # Update queue count even when capture is stopped but transcription is active
+            self._update_queue_count_only("system", self.transcription_engine._system_capture)
     
     def _reset_audio_display(self, source: str):
         """Reset audio display for a specific source."""
@@ -936,6 +942,24 @@ class MicroAudioUI:
         except Exception as e:
             logger.error(f"Exception in _update_source_display for {source}: {e}")
             self._log(f"Error updating {source} display: {e}")
+    
+    def _update_queue_count_only(self, source: str, capture):
+        """Update only the queue count for a specific source when capture is stopped."""
+        try:
+            if not hasattr(capture, 'get_audio_queue'):
+                return
+                
+            transcription_queue = capture.get_audio_queue()
+            queue_size = transcription_queue.qsize()
+            max_queue = transcription_queue.maxsize if hasattr(transcription_queue, 'maxsize') else 13000
+            
+            # Update only the queue count display
+            dpg.set_value(f"{source}_queue_text", f"Queue: {queue_size}/{max_queue}")
+            
+            logger.debug(f"{source} queue count update: {queue_size}/{max_queue}")
+            
+        except Exception as e:
+            logger.debug(f"Error updating {source} queue count: {e}")
     
     def _log(self, message: str):
         """Add message to log display."""
