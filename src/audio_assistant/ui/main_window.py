@@ -12,6 +12,7 @@ import dearpygui.dearpygui as dpg
 import pyaudio
 
 from ..audio import AudioConfig, MicrophoneCapture, SystemAudioCapture
+from ..audio.level_analyzer import AudioLevelAnalyzer
 from ..transcription import TranscriptionEngine, TranscriptionSegment, TranscriptionConfig
 
 
@@ -387,6 +388,25 @@ class MicroAudioUI:
                 tag="confidence_slider"
             )
         
+        # Audio level threshold control
+        dpg.add_spacer(height=5)
+        dpg.add_text("Audio Level Filtering:", color=(200, 200, 200))
+        
+        with dpg.group(horizontal=True):
+            dpg.add_text("Audio Threshold:")
+            dpg.add_slider_float(
+                default_value=1.0,  # 1.0% default
+                min_value=0.0,
+                max_value=5.0,
+                width=150,
+                tag="audio_threshold_slider",
+                format="%.1f%%",
+                callback=self._on_audio_threshold_changed
+            )
+        
+        dpg.add_text("Only audio above threshold sent to transcription", 
+                    color=(180, 180, 180), wrap=400)
+        
     def _create_status_panel(self):
         """Create system status and logging panel."""
         dpg.add_text("System Status:", color=(200, 200, 200))
@@ -460,6 +480,25 @@ class MicroAudioUI:
                 self._log(f"Selected microphone device: {app_data}")
             except:
                 self._log("Error parsing device selection")
+    
+    def _on_audio_threshold_changed(self, sender, app_data):
+        """Handle audio threshold slider change."""
+        try:
+            # Convert percentage to decimal (1.0% -> 0.01)
+            threshold_percent = float(app_data)
+            threshold_decimal = threshold_percent / 100.0
+            
+            # Update the threshold in active captures
+            if self.mic_capture and hasattr(self.mic_capture, '_config'):
+                self.mic_capture._config.audio_level_threshold = threshold_decimal
+            
+            if self.system_capture and hasattr(self.system_capture, 'config'):
+                self.system_capture.config.audio_level_threshold = threshold_decimal
+            
+            self._log(f"Audio threshold updated to {threshold_percent:.1f}% ({threshold_decimal:.3f})")
+            
+        except Exception as e:
+            self._log(f"Error updating audio threshold: {e}")
     
     def _start_mic_capture(self):
         """Start microphone capture."""
@@ -849,19 +888,21 @@ class MicroAudioUI:
     def _process_audio_chunk_for_ui(self, chunk: bytes, stats: dict, audio_data: deque):
         """Process a single audio chunk for UI visualization."""
         try:
-            # Analyze chunk
+            # Analyze chunk using AudioLevelAnalyzer for consistency
             if len(chunk) >= 2:
-                samples = struct.unpack(f'<{len(chunk)//2}h', chunk)
-                max_amplitude = max(abs(s) for s in samples)
-                rms_level = (sum(s*s for s in samples) / len(samples)) ** 0.5
+                # Use AudioLevelAnalyzer for consistent calculations
+                raw_rms, normalized_rms, raw_peak, normalized_peak = AudioLevelAnalyzer.analyze_chunk(
+                    chunk, 16, 1  # Assuming 16-bit mono for UI processing
+                )
                 
                 # Update statistics
                 stats['chunks_processed'] += 1
                 stats['bytes_processed'] += len(chunk)
-                stats['max_amplitude'] = max(stats['max_amplitude'], max_amplitude)
-                stats['current_level'] = rms_level
+                stats['max_amplitude'] = max(stats['max_amplitude'], raw_peak)
+                stats['current_level'] = raw_rms
                 
                 # Store samples for waveform (downsample)
+                samples = struct.unpack(f'<{len(chunk)//2}h', chunk)
                 audio_data.extend(samples[::10])  # Every 10th sample
         except Exception as e:
             # Silently ignore chunk processing errors to avoid spam

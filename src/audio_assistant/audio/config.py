@@ -29,6 +29,9 @@ class AudioConfig:
     max_retry_attempts: int = 3  # Maximum retries for device recovery
     retry_delay: float = 1.0  # Delay between retry attempts in seconds
 
+    # Audio level filtering
+    audio_level_threshold: float = 0.01  # Minimum audio level (1%) to send to transcription queue
+
     @property
     def sample_width(self) -> int:
         """Get the sample width in bytes based on format_bits."""
@@ -68,3 +71,6 @@ class AudioConfig:
 
         if self.retry_delay < 0:
             raise ValueError("Retry delay must be non-negative")
+
+        if not 0.0 <= self.audio_level_threshold <= 1.0:
+            raise ValueError("Audio level threshold must be between 0.0 and 1.0")

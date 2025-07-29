@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 import pyaudiowpatch as pyaudio  # type: ignore
 
 from .config import AudioConfig
+from .level_analyzer import AudioLevelAnalyzer
 
 logger = logging.getLogger(__name__)
 
@@ -222,19 +223,7 @@ class SystemAudioCapture:
                         if all(byte == 0 for byte in audio_data[:16]):  # Check first 16 bytes
                             time.sleep(0.01)  # 10ms delay for silence
 
-                        # Put in both queues (non-blocking)
-                        # Transcription queue
-                        try:
-                            self.audio_queue.put_nowait(audio_data)
-                        except queue.Full:
-                            # Remove oldest item and add new one
-                            try:
-                                self.audio_queue.get_nowait()
-                                self.audio_queue.put_nowait(audio_data)
-                            except queue.Empty:
-                                pass
-                        
-                        # UI visualization queue
+                        # Always put in UI visualization queue (for real-time display)
                         try:
                             self.ui_queue.put_nowait(audio_data)
                         except queue.Full:
@@ -244,6 +233,51 @@ class SystemAudioCapture:
                                 self.ui_queue.put_nowait(audio_data)
                             except queue.Empty:
                                 pass
+
+                        # Calculate audio level and conditionally send to transcription queue
+                        try:
+                            # Calculate normalized RMS level (0.0 to 1.0)
+                            raw_rms = AudioLevelAnalyzer.calculate_rms_level(
+                                audio_data, 
+                                self.config.format_bits, 
+                                self.config.channels
+                            )
+                            normalized_level = AudioLevelAnalyzer.normalize_level(
+                                raw_rms, 
+                                self.config.format_bits
+                            )
+                            
+                            # Only send to transcription queue if level exceeds threshold
+                            if normalized_level >= self.config.audio_level_threshold:
+                                try:
+                                    self.audio_queue.put_nowait(audio_data)
+                                    logger.debug(
+                                        f"System audio level {normalized_level:.1%} >= threshold "
+                                        f"{self.config.audio_level_threshold:.1%}, sent to transcription"
+                                    )
+                                except queue.Full:
+                                    # Remove oldest item and add new one
+                                    try:
+                                        self.audio_queue.get_nowait()
+                                        self.audio_queue.put_nowait(audio_data)
+                                    except queue.Empty:
+                                        pass
+                            else:
+                                logger.debug(
+                                    f"System audio level {normalized_level:.1%} < threshold "
+                                    f"{self.config.audio_level_threshold:.1%}, skipped transcription"
+                                )
+                        except Exception as level_error:
+                            # If level calculation fails, send to transcription queue anyway
+                            logger.warning(f"Audio level calculation failed: {level_error}, sending to transcription")
+                            try:
+                                self.audio_queue.put_nowait(audio_data)
+                            except queue.Full:
+                                try:
+                                    self.audio_queue.get_nowait()
+                                    self.audio_queue.put_nowait(audio_data)
+                                except queue.Empty:
+                                    pass
 
                     except Exception as e:
                         if self._stop_event.is_set():

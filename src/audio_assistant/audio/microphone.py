@@ -9,6 +9,7 @@ from typing import Optional
 import pyaudio
 
 from .config import AudioConfig
+from .level_analyzer import AudioLevelAnalyzer
 
 
 logger = logging.getLogger(__name__)
@@ -230,20 +231,7 @@ class MicrophoneCapture:
                     self._config.chunk_size, exception_on_overflow=False
                 )
 
-                # Put audio data in BOTH queues (non-blocking)
-                # Transcription queue
-                try:
-                    self._audio_queue.put_nowait(audio_data)
-                except queue.Full:
-                    # Queue is full, drop oldest data and add new
-                    try:
-                        self._audio_queue.get_nowait()  # Remove oldest
-                        self._audio_queue.put_nowait(audio_data)
-                        logger.warning("Transcription audio queue full, dropped oldest chunk")
-                    except queue.Empty:
-                        pass  # Race condition, queue was cleared
-                
-                # UI visualization queue
+                # Always put in UI visualization queue (for real-time display)
                 try:
                     self._ui_queue.put_nowait(audio_data)
                 except queue.Full:
@@ -254,6 +242,53 @@ class MicrophoneCapture:
                         logger.warning("UI audio queue full, dropped oldest chunk")
                     except queue.Empty:
                         pass  # Race condition, queue was cleared
+
+                # Calculate audio level and conditionally send to transcription queue
+                try:
+                    # Calculate normalized RMS level (0.0 to 1.0)
+                    raw_rms = AudioLevelAnalyzer.calculate_rms_level(
+                        audio_data, 
+                        self._config.format_bits, 
+                        self._config.channels
+                    )
+                    normalized_level = AudioLevelAnalyzer.normalize_level(
+                        raw_rms, 
+                        self._config.format_bits
+                    )
+                    
+                    # Only send to transcription queue if level exceeds threshold
+                    if normalized_level >= self._config.audio_level_threshold:
+                        try:
+                            self._audio_queue.put_nowait(audio_data)
+                            logger.debug(
+                                f"Microphone level {normalized_level:.1%} >= threshold "
+                                f"{self._config.audio_level_threshold:.1%}, sent to transcription"
+                            )
+                        except queue.Full:
+                            # Queue is full, drop oldest data and add new
+                            try:
+                                self._audio_queue.get_nowait()  # Remove oldest
+                                self._audio_queue.put_nowait(audio_data)
+                                logger.warning("Transcription audio queue full, dropped oldest chunk")
+                            except queue.Empty:
+                                pass  # Race condition, queue was cleared
+                    else:
+                        logger.debug(
+                            f"Microphone level {normalized_level:.1%} < threshold "
+                            f"{self._config.audio_level_threshold:.1%}, skipped transcription"
+                        )
+                except Exception as level_error:
+                    # If level calculation fails, send to transcription queue anyway
+                    logger.warning(f"Audio level calculation failed: {level_error}, sending to transcription")
+                    try:
+                        self._audio_queue.put_nowait(audio_data)
+                    except queue.Full:
+                        try:
+                            self._audio_queue.get_nowait()  # Remove oldest
+                            self._audio_queue.put_nowait(audio_data)
+                            logger.warning("Transcription audio queue full, dropped oldest chunk")
+                        except queue.Empty:
+                            pass
                 
                 retry_count = 0  # Reset retry count on success
 
