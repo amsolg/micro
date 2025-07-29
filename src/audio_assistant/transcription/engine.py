@@ -17,6 +17,7 @@ from .config import TranscriptionConfig
 from ..audio.config import AudioConfig
 from ..audio.microphone import MicrophoneCapture
 from ..audio.system import SystemAudioCapture
+from ..audio.audio_block import AudioBlock
 
 logger = logging.getLogger(__name__)
 
@@ -377,98 +378,192 @@ class TranscriptionEngine:
         return stats
     
     def _process_microphone_audio(self) -> None:
-        """Process audio from microphone using advanced VAD."""
-        logger.info("Starting microphone audio processing with advanced VAD")
+        """Process audio blocks from microphone."""
+        logger.info("Starting microphone audio block processing")
         
         if not self._mic_capture:
             logger.error("No microphone capture configured")
             return
         
-        audio_queue = self._mic_capture.get_audio_queue()
-        accumulated_audio = bytearray()
+        block_queue = self._mic_capture.get_block_queue()
         
         while not self._stop_event.is_set():
             try:
-                # Get audio chunk with timeout
+                # Get audio block with timeout
                 try:
-                    audio_chunk_bytes = audio_queue.get(timeout=1.0)
+                    audio_block = block_queue.get(timeout=1.0)
                 except queue.Empty:
                     continue
                 
-                accumulated_audio.extend(audio_chunk_bytes)
+                logger.info(f"Processing microphone block: {audio_block}")
                 
-                # Process when we have ~2 seconds of audio (better for advanced VAD)
-                # Microphone: 44.1kHz mono 16-bit = 2 bytes per sample
-                # 2 seconds = 44100 * 2 * 2 = 176,400 bytes
-                if len(accumulated_audio) >= 176400:  # ~2 seconds
-                    # Convert and preprocess audio
-                    audio_array = self._preprocess_audio_chunk(
-                        bytes(accumulated_audio),
-                        channels=1,
-                        bit_depth=16,
-                        source_sample_rate=44100
-                    )
-                    
-                    # Use advanced VAD to check if audio contains speech
-                    if self._contains_speech(audio_array):
-                        logger.info(f"Speech detected in microphone audio: {len(audio_array)} samples")
-                        self._transcribe_preprocessed_audio(audio_array, "microphone")
-                        self._stats["mic_chunks_processed"] += 1
-                    
-                    accumulated_audio.clear()
+                # Process the complete block
+                self._transcribe_audio_block(audio_block, "microphone")
+                self._stats["mic_chunks_processed"] += 1
                 
             except Exception as e:
-                logger.error(f"Error processing microphone audio: {e}")
-                # Continue processing other chunks
+                logger.error(f"Error processing microphone block: {e}")
+                # Continue processing other blocks
         
-        logger.info("Microphone audio processing ended")
+        logger.info("Microphone audio block processing ended")
     
     def _process_system_audio(self) -> None:
-        """Process audio from system capture using advanced VAD."""
-        logger.info("Starting system audio processing with advanced VAD")
+        """Process audio blocks from system capture."""
+        logger.info("Starting system audio block processing")
         
         if not self._system_capture:
             logger.error("No system capture configured")
             return
         
-        audio_queue = self._system_capture.get_audio_queue()
-        accumulated_audio = bytearray()
+        block_queue = self._system_capture.get_block_queue()
         
         while not self._stop_event.is_set():
             try:
-                # Get audio chunk with timeout
+                # Get audio block with timeout
                 try:
-                    audio_chunk_bytes = audio_queue.get(timeout=1.0)
+                    audio_block = block_queue.get(timeout=1.0)
                 except queue.Empty:
                     continue
                 
-                accumulated_audio.extend(audio_chunk_bytes)
+                logger.info(f"Processing system audio block: {audio_block}")
                 
-                # Process when we have ~2 seconds of audio (better for advanced VAD)
-                # System audio: 48kHz stereo 16-bit = 4 bytes per sample
-                # 2 seconds = 48000 * 2 * 2 * 2 = 384,000 bytes
-                if len(accumulated_audio) >= 384000:  # ~2 seconds
-                    # Convert and preprocess audio
-                    audio_array = self._preprocess_audio_chunk(
-                        bytes(accumulated_audio),
-                        channels=2,
-                        bit_depth=16,
-                        source_sample_rate=48000
-                    )
-                    
-                    # Use advanced VAD to check if audio contains speech
-                    if self._contains_speech(audio_array):
-                        logger.info(f"Speech detected in system audio: {len(audio_array)} samples")
-                        self._transcribe_preprocessed_audio(audio_array, "system")
-                        self._stats["system_chunks_processed"] += 1
-                    
-                    accumulated_audio.clear()
+                # Process the complete block
+                self._transcribe_audio_block(audio_block, "system")
+                self._stats["system_chunks_processed"] += 1
                 
             except Exception as e:
-                logger.error(f"Error processing system audio: {e}")
-                # Continue processing other chunks
+                logger.error(f"Error processing system audio block: {e}")
+                # Continue processing other blocks
         
-        logger.info("System audio processing ended")
+        logger.info("System audio block processing ended")
+    
+    def _transcribe_audio_block(self, audio_block: AudioBlock, source: str) -> None:
+        """Transcribe a complete AudioBlock.
+        
+        Args:
+            audio_block: AudioBlock containing continuous audio chunks.
+            source: Audio source ("microphone" or "system").
+        """
+        logger.info(f"Transcribing {source} block: {audio_block}")
+        
+        try:
+            # Convert block to single audio buffer
+            audio_bytes = audio_block.to_audio_bytes()
+            
+            if len(audio_bytes) == 0:
+                logger.warning(f"Empty audio block from {source}, skipping")
+                return
+            
+            # Preprocess the complete block
+            audio_array = self._preprocess_audio_chunk(
+                audio_bytes,
+                channels=audio_block.channels,
+                bit_depth=audio_block.format_bits,
+                source_sample_rate=audio_block.sample_rate
+            )
+            
+            # Use advanced VAD to check if block contains speech
+            if self._contains_speech(audio_array):
+                logger.info(f"Speech detected in {source} block: {len(audio_array)} samples")
+                
+                # Transcribe the preprocessed audio with block timestamp
+                self._transcribe_preprocessed_audio_with_timestamp(
+                    audio_array, 
+                    source, 
+                    audio_block.timestamp  # Use block creation timestamp
+                )
+            else:
+                logger.debug(f"No speech detected in {source} block, skipping transcription")
+                
+        except Exception as e:
+            logger.error(f"Error transcribing {source} block {audio_block.block_id}: {e}")
+    
+    def _transcribe_preprocessed_audio_with_timestamp(
+        self,
+        audio_array: np.ndarray,
+        source: str,
+        block_timestamp: float
+    ) -> None:
+        """Transcribe preprocessed audio array with custom timestamp.
+        
+        Args:
+            audio_array: Preprocessed audio (16kHz, mono, float32, [-1,1]).
+            source: Audio source ("microphone" or "system").
+            block_timestamp: Custom timestamp from block creation.
+        """
+        min_length_samples = int(16000 * self.config.min_audio_length_ms / 1000)
+        
+        if len(audio_array) < min_length_samples:
+            logger.debug(f"Skipping short audio from {source}: {len(audio_array)} samples")
+            return
+        
+        start_time = time.time()
+        
+        try:
+            # Check for silence (but let Whisper/VAD make the final decision)
+            max_amplitude = np.max(np.abs(audio_array))
+            if max_amplitude == 0.0:
+                logger.debug(f"Skipping silent audio from {source}")
+                return
+            
+            logger.info(f"Transcribing {source}: {len(audio_array)} samples, max_amp={max_amplitude:.3f}")
+            
+            # Use faster-whisper with built-in VAD disabled (we did our own advanced VAD)
+            segments, info = self._model.transcribe(
+                audio_array,
+                beam_size=self.config.beam_size,
+                language=None,  # Auto-detect
+                condition_on_previous_text=True,  # Enable context for better accuracy
+                vad_filter=False,  # Disable built-in VAD - we already filtered with advanced VAD
+                word_timestamps=False,  # Disable for speed
+                initial_prompt=None
+            )
+            
+            # Process results
+            segments_list = list(segments)
+            logger.info(f"Whisper returned {len(segments_list)} segments from {source}")
+            
+            for i, segment in enumerate(segments_list):
+                if segment.text.strip():  # Only process non-empty segments
+                    # Convert log probability to confidence
+                    avg_logprob = getattr(segment, 'avg_logprob', -1.0)
+                    confidence = max(0.0, min(1.0, (avg_logprob + 3.0) / 3.0))
+                    
+                    transcription_segment = TranscriptionSegment(
+                        text=segment.text.strip(),
+                        confidence=confidence,
+                        source=source,
+                        timestamp=block_timestamp,  # Use block creation timestamp instead of current time
+                        start_time=segment.start,
+                        end_time=segment.end,
+                        duration_ms=int((segment.end - segment.start) * 1000),
+                        language=info.language if hasattr(info, 'language') else None,
+                    )
+                    
+                    # Add to result queue
+                    try:
+                        self._result_queue.put_nowait(transcription_segment)
+                    except queue.Full:
+                        logger.warning(f"Result queue full, dropping {source} segment")
+                    
+                    # Call callback
+                    callback = self._system_callback if source == "system" else self._mic_callback
+                    if callback:
+                        try:
+                            callback(transcription_segment)
+                        except Exception as e:
+                            logger.error(f"Error in {source} callback: {e}")
+                    
+                    transcription_time = time.time() - start_time
+                    self._stats["total_transcription_time"] += transcription_time
+                    
+                    logger.info(
+                        f"✓ {source}: '{transcription_segment.text}' "
+                        f"(conf={confidence:.2f}, {transcription_time:.2f}s, block_ts={block_timestamp})"
+                    )
+        
+        except Exception as e:
+            logger.error(f"Error transcribing {source} audio: {e}")
     
     def _transcribe_audio_chunk(
         self, 

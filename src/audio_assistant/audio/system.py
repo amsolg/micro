@@ -10,6 +10,8 @@ import pyaudiowpatch as pyaudio  # type: ignore
 
 from .config import AudioConfig
 from .level_analyzer import AudioLevelAnalyzer
+from .block_manager import BlockManager
+from .audio_block import AudioBlock
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +52,16 @@ class SystemAudioCapture:
         # Thread-safe queues for audio data  
         self.audio_queue: queue.Queue = queue.Queue(maxsize=config.max_queue_size)
         self.ui_queue: queue.Queue = queue.Queue(maxsize=config.max_queue_size)
+        
+        # Block manager for organizing chunks into blocks
+        self.block_manager = BlockManager(
+            source="system",
+            sample_rate=config.sample_rate,
+            channels=config.channels,
+            format_bits=config.format_bits,
+            max_chunks_per_block=config.max_chunks_per_block,
+            max_block_queue_size=config.max_block_queue_size
+        )
 
         # Thread synchronization
         self._is_capturing = threading.Event()
@@ -214,16 +226,16 @@ class SystemAudioCapture:
                             raise RuntimeError("Stream is not open")
                         
                         # WASAPI loopback blocks when no audio is playing
-                        # Use timeout to detect this and generate silence
                         audio_data = self._read_with_timeout(
                             timeout_seconds=0.5  # 500ms timeout
                         )
                         
-                        # Small delay to prevent busy waiting when generating silence
-                        if all(byte == 0 for byte in audio_data[:16]):  # Check first 16 bytes
-                            time.sleep(0.01)  # 10ms delay for silence
+                        # Skip if no real audio is available
+                        if audio_data is None:
+                            time.sleep(0.01)  # Small delay to prevent busy waiting
+                            continue
 
-                        # Always put in UI visualization queue (for real-time display)
+                        # Put real audio in UI visualization queue
                         try:
                             self.ui_queue.put_nowait(audio_data)
                         except queue.Full:
@@ -234,7 +246,7 @@ class SystemAudioCapture:
                             except queue.Empty:
                                 pass
 
-                        # Calculate audio level and conditionally send to transcription queue
+                        # Process chunk through BlockManager for block-based transcription
                         try:
                             # Calculate normalized RMS level (0.0 to 1.0)
                             raw_rms = AudioLevelAnalyzer.calculate_rms_level(
@@ -247,14 +259,11 @@ class SystemAudioCapture:
                                 self.config.format_bits
                             )
                             
-                            # Only send to transcription queue if level exceeds threshold
+                            # Process chunks based on audio level threshold
                             if normalized_level >= self.config.audio_level_threshold:
+                                # Add chunk to transcription queue (accumulate chunks)
                                 try:
                                     self.audio_queue.put_nowait(audio_data)
-                                    logger.debug(
-                                        f"System audio level {normalized_level:.1%} >= threshold "
-                                        f"{self.config.audio_level_threshold:.1%}, sent to transcription"
-                                    )
                                 except queue.Full:
                                     # Remove oldest item and add new one
                                     try:
@@ -263,13 +272,27 @@ class SystemAudioCapture:
                                     except queue.Empty:
                                         pass
                             else:
-                                logger.debug(
-                                    f"System audio level {normalized_level:.1%} < threshold "
-                                    f"{self.config.audio_level_threshold:.1%}, skipped transcription"
-                                )
+                                # Low-level chunk - create block from accumulated chunks and empty queue
+                                if not self.audio_queue.empty():
+                                    # Collect all chunks from the queue
+                                    accumulated_chunks = []
+                                    try:
+                                        while True:
+                                            chunk = self.audio_queue.get_nowait()
+                                            accumulated_chunks.append(chunk)
+                                    except queue.Empty:
+                                        pass
+                                    
+                                    # Create block from accumulated chunks
+                                    if accumulated_chunks:
+                                        completed_block = self.block_manager.create_block_from_chunks(accumulated_chunks)
+                                        logger.info(f"System audio block created from {len(accumulated_chunks)} chunks: {completed_block}")
+                                    
+                                    logger.debug(f"Chunk queue emptied: {len(accumulated_chunks)} chunks consumed")
+                                
                         except Exception as level_error:
-                            # If level calculation fails, send to transcription queue anyway
-                            logger.warning(f"Audio level calculation failed: {level_error}, sending to transcription")
+                            # If level calculation fails, add chunk anyway (assume high level)
+                            logger.warning(f"Audio level calculation failed: {level_error}, adding chunk anyway")
                             try:
                                 self.audio_queue.put_nowait(audio_data)
                             except queue.Full:
@@ -313,17 +336,17 @@ class SystemAudioCapture:
         self._is_capturing.clear()
         logger.info("Capture loop ended")
 
-    def _read_with_timeout(self, timeout_seconds: float = 0.5) -> bytes:
+    def _read_with_timeout(self, timeout_seconds: float = 0.5) -> Optional[bytes]:
         """Read audio data with timeout handling for WASAPI loopback.
         
         WASAPI loopback devices block when no audio is playing. This method
-        tries multiple times to get data before falling back to silence.
+        tries multiple times to get data before returning None.
         
         Args:
             timeout_seconds: Maximum time to wait for audio data.
             
         Returns:
-            Audio data bytes or silence if timeout occurs.
+            Audio data bytes or None if no real audio is available.
         """
         if self.stream is None:
             raise RuntimeError("Stream is not open")
@@ -346,35 +369,13 @@ class SystemAudioCapture:
                 # Brief pause before retry
                 time.sleep(0.01)  # 10ms
             
-            # No real data found - return silence
-            return self._generate_silence()
+            # No real data found - return None
+            return None
                 
         except Exception as e:
             logger.warning(f"Error reading audio data: {e}")
-            return self._generate_silence()
+            return None
     
-    def _generate_silence(self) -> bytes:
-        """Generate silence bytes matching the expected audio format.
-        
-        Returns:
-            Silence bytes for current audio configuration.
-        """
-        # For WASAPI loopback, always use the device's native format
-        if self._loopback_device:
-            # Use device's actual settings
-            channels = self._loopback_device["maxInputChannels"]
-            sample_rate = int(self._loopback_device["defaultSampleRate"])
-            bytes_per_sample = 2  # 16-bit audio
-            
-            # chunk_size is in frames (samples), not bytes
-            # For system audio at 48kHz stereo: 1024 frames * 2 channels * 2 bytes = 4096 bytes
-            total_bytes = self.config.chunk_size * channels * bytes_per_sample
-        else:
-            # Fallback for when device not available
-            total_bytes = self.config.chunk_size * 2 * 2  # Assume stereo 16-bit
-        
-        # Return silence (zeros)
-        return b'\x00' * total_bytes
 
     def _open_stream(self) -> None:
         """Open the audio stream with current device."""
@@ -418,6 +419,14 @@ class SystemAudioCapture:
             Thread-safe queue containing audio chunks.
         """
         return self.ui_queue
+    
+    def get_block_queue(self) -> queue.Queue:
+        """Get the block queue for transcription processing.
+
+        Returns:
+            Thread-safe queue containing AudioBlock objects.
+        """
+        return self.block_manager.get_block_queue()
 
     def is_capturing(self) -> bool:
         """Check if currently capturing audio.
@@ -428,7 +437,7 @@ class SystemAudioCapture:
         return self._is_capturing.is_set()
 
     def clear_queue(self) -> int:
-        """Clear all pending audio chunks from both queues.
+        """Clear all pending audio chunks from both queues and block manager.
 
         Returns:
             Number of chunks cleared.
@@ -449,9 +458,13 @@ class SystemAudioCapture:
                 count += 1
         except queue.Empty:
             pass
-
-        if count > 0:
-            logger.debug("Cleared %d audio chunks from queues", count)
+        
+        # Clear block queue and force complete any current block
+        block_count = self.block_manager.clear_queue()
+        final_block = self.block_manager.force_complete_block("queue_clear")
+        
+        if count > 0 or block_count > 0:
+            logger.debug("Cleared %d audio chunks and %d blocks from queues", count, block_count)
 
         return count
 

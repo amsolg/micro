@@ -10,6 +10,8 @@ import pyaudio
 
 from .config import AudioConfig
 from .level_analyzer import AudioLevelAnalyzer
+from .block_manager import BlockManager
+from .audio_block import AudioBlock
 
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,16 @@ class MicrophoneCapture:
         self._stop_event = threading.Event()
         self._audio_queue: queue.Queue = queue.Queue(maxsize=config.max_queue_size)
         self._ui_queue: queue.Queue = queue.Queue(maxsize=config.max_queue_size)
+        
+        # Block manager for organizing chunks into blocks
+        self.block_manager = BlockManager(
+            source="microphone",
+            sample_rate=config.sample_rate,
+            channels=config.channels,
+            format_bits=config.format_bits,
+            max_chunks_per_block=config.max_chunks_per_block,
+            max_block_queue_size=config.max_block_queue_size
+        )
 
         # State tracking
         self._is_capturing = False
@@ -243,7 +255,7 @@ class MicrophoneCapture:
                     except queue.Empty:
                         pass  # Race condition, queue was cleared
 
-                # Calculate audio level and conditionally send to transcription queue
+                # Process chunk through BlockManager for block-based transcription
                 try:
                     # Calculate normalized RMS level (0.0 to 1.0)
                     raw_rms = AudioLevelAnalyzer.calculate_rms_level(
@@ -256,14 +268,11 @@ class MicrophoneCapture:
                         self._config.format_bits
                     )
                     
-                    # Only send to transcription queue if level exceeds threshold
+                    # Process chunks based on audio level threshold
                     if normalized_level >= self._config.audio_level_threshold:
+                        # Add chunk to transcription queue (accumulate chunks)
                         try:
                             self._audio_queue.put_nowait(audio_data)
-                            logger.debug(
-                                f"Microphone level {normalized_level:.1%} >= threshold "
-                                f"{self._config.audio_level_threshold:.1%}, sent to transcription"
-                            )
                         except queue.Full:
                             # Queue is full, drop oldest data and add new
                             try:
@@ -273,13 +282,27 @@ class MicrophoneCapture:
                             except queue.Empty:
                                 pass  # Race condition, queue was cleared
                     else:
-                        logger.debug(
-                            f"Microphone level {normalized_level:.1%} < threshold "
-                            f"{self._config.audio_level_threshold:.1%}, skipped transcription"
-                        )
+                        # Low-level chunk - create block from accumulated chunks and empty queue
+                        if not self._audio_queue.empty():
+                            # Collect all chunks from the queue
+                            accumulated_chunks = []
+                            try:
+                                while True:
+                                    chunk = self._audio_queue.get_nowait()
+                                    accumulated_chunks.append(chunk)
+                            except queue.Empty:
+                                pass
+                            
+                            # Create block from accumulated chunks
+                            if accumulated_chunks:
+                                completed_block = self.block_manager.create_block_from_chunks(accumulated_chunks)
+                                logger.info(f"Microphone block created from {len(accumulated_chunks)} chunks: {completed_block}")
+                            
+                            logger.debug(f"Chunk queue emptied: {len(accumulated_chunks)} chunks consumed")
+                        
                 except Exception as level_error:
-                    # If level calculation fails, send to transcription queue anyway
-                    logger.warning(f"Audio level calculation failed: {level_error}, sending to transcription")
+                    # If level calculation fails, add chunk anyway (assume high level)
+                    logger.warning(f"Audio level calculation failed: {level_error}, adding chunk anyway")
                     try:
                         self._audio_queue.put_nowait(audio_data)
                     except queue.Full:
@@ -343,6 +366,30 @@ class MicrophoneCapture:
                 logger.error(f"Error closing audio stream: {e}")
             finally:
                 self._stream = None
+    
+    def get_audio_queue(self) -> queue.Queue:
+        """Get the audio queue for transcription processing.
+
+        Returns:
+            Thread-safe queue containing audio chunks.
+        """
+        return self._audio_queue
+    
+    def get_ui_queue(self) -> queue.Queue:
+        """Get the audio queue for UI visualization.
+
+        Returns:
+            Thread-safe queue containing audio chunks.
+        """
+        return self._ui_queue
+    
+    def get_block_queue(self) -> queue.Queue:
+        """Get the block queue for transcription processing.
+
+        Returns:
+            Thread-safe queue containing AudioBlock objects.
+        """
+        return self.block_manager.get_block_queue()
 
     def __enter__(self) -> "MicrophoneCapture":
         """Context manager entry."""

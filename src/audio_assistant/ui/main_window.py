@@ -184,7 +184,8 @@ class MicroAudioUI:
             dpg.add_text("Chunks: 0", tag=f"{source}_chunks_text")
             dpg.add_text("Total: 0 bytes", tag=f"{source}_bytes_text") 
             dpg.add_text("Rate: 0 B/s", tag=f"{source}_rate_text")
-            dpg.add_text("Queue: 0/13000", tag=f"{source}_queue_text", color=(255, 200, 150))
+            dpg.add_text("Queue: 0/300", tag=f"{source}_queue_text", color=(255, 200, 150))
+            dpg.add_text("Blocks: 0/100", tag=f"{source}_blocks_text", color=(150, 255, 150))
             
             # Simple waveform plot
             with dpg.plot(label="Audio Waveform", height=150, width=420, tag=f"{source}_plot"):
@@ -514,7 +515,7 @@ class MicroAudioUI:
                 format_bits=16,
                 chunk_size=1024,
                 input_device_index=self.selected_mic_device,
-                max_queue_size=13000  # 5 minutes of microphone audio at 44.1kHz
+                max_queue_size=300  # Reduced for block-based processing
             )
             
             # Start capture
@@ -584,7 +585,7 @@ class MicroAudioUI:
                 channels=2,  # System audio is usually stereo
                 format_bits=16,
                 chunk_size=2048,  # Larger chunks for system audio
-                max_queue_size=8000  # 5 minutes of system audio at 48kHz
+                max_queue_size=300  # Reduced for block-based processing
             )
             
             # Start capture
@@ -958,8 +959,21 @@ class MicroAudioUI:
             dpg.set_value(f"{source}_rate_text", f"Rate: {rate:.0f} B/s")
             
             # Queue status - Display TRANSCRIPTION queue status (what user cares about)
-            max_queue = transcription_queue.maxsize if hasattr(transcription_queue, 'maxsize') else 13000
+            max_queue = transcription_queue.maxsize if hasattr(transcription_queue, 'maxsize') else 300
             dpg.set_value(f"{source}_queue_text", f"Queue: {final_transcription_queue_size}/{max_queue}")
+            
+            # Block queue status - Display BLOCK queue for transcription processing
+            if hasattr(capture, 'get_block_queue'):
+                try:
+                    block_queue = capture.get_block_queue()
+                    block_queue_size = block_queue.qsize()
+                    max_blocks = block_queue.maxsize if hasattr(block_queue, 'maxsize') else 100
+                    dpg.set_value(f"{source}_blocks_text", f"Blocks: {block_queue_size}/{max_blocks}")
+                except Exception as e:
+                    logger.debug(f"Error getting block queue for {source}: {e}")
+                    dpg.set_value(f"{source}_blocks_text", "Blocks: N/A")
+            else:
+                dpg.set_value(f"{source}_blocks_text", "Blocks: N/A")
             
             # Update waveform plot with full buffer display (22000 samples)
             if len(audio_data) > 10:
@@ -996,10 +1010,23 @@ class MicroAudioUI:
                 
             transcription_queue = capture.get_audio_queue()
             queue_size = transcription_queue.qsize()
-            max_queue = transcription_queue.maxsize if hasattr(transcription_queue, 'maxsize') else 13000
+            max_queue = transcription_queue.maxsize if hasattr(transcription_queue, 'maxsize') else 300
             
             # Update only the queue count display
             dpg.set_value(f"{source}_queue_text", f"Queue: {queue_size}/{max_queue}")
+            
+            # Update block queue status
+            if hasattr(capture, 'get_block_queue'):
+                try:
+                    block_queue = capture.get_block_queue()
+                    block_queue_size = block_queue.qsize()
+                    max_blocks = block_queue.maxsize if hasattr(block_queue, 'maxsize') else 100
+                    dpg.set_value(f"{source}_blocks_text", f"Blocks: {block_queue_size}/{max_blocks}")
+                except Exception as e:
+                    logger.debug(f"Error getting block queue for {source}: {e}")
+                    dpg.set_value(f"{source}_blocks_text", "Blocks: N/A")
+            else:
+                dpg.set_value(f"{source}_blocks_text", "Blocks: N/A")
             
             logger.debug(f"{source} queue count update: {queue_size}/{max_queue}")
             
