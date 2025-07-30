@@ -1,0 +1,32 @@
+block_id,timestamp_utc,timestamp_local,text_raw,confidence,duration_ms,source_device,model_name,language,chunk_count,processing_stage
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,influencers are lying about being natural.,0.9428911880738493,2320,system,base,en,100,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,"And I'm not a fan of fake Nadis,",0.9428911880738493,1560,system,base,en,67,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,so I came up with a plan.,0.9428911880738493,1160,system,base,en,50,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,"I invited them to fly out to film a workout together,",0.9428911880738493,2600,system,base,en,113,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,"but at the last minute, set out like to blood test them",0.9428911880738493,2799,system,base,en,121,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,with only 48 hours notice.,0.9428911880738493,1760,system,base,en,76,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,"I have a medical doctor measure their testosterone levels,",0.9428911880738493,2639,system,base,en,114,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,"compare them to mine,",0.9428911880738493,1120,system,base,en,48,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,and see whether or not they fall within the natural range.,0.9428911880738493,2559,system,base,en,111,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,Let's start with Hussein.,0.9428911880738493,1160,system,base,en,50,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,Everyone thinks he's on steroids,0.9428911880738493,1480,system,base,en,64,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,"because of this transformation,",0.9428911880738493,1480,system,base,en,64,raw
+48557603,2025-07-30T04:09:17.603333+00:00,2025-07-30 00:09:17,which took him just three years to achieve.,0.9428911880738493,2800,system,base,en,121,raw
+48580904,2025-07-30T04:09:40.904844+00:00,2025-07-30 00:09:40,"Definitely suspicious, so let's see. Most natural lifters fall somewhere between 200 and 850",0.9286528137561522,6400,system,base,en,278,raw
+48580904,2025-07-30T04:09:40.904844+00:00,2025-07-30 00:09:40,nanograms per deciliter. I'm at 470 right now. Guys who enhance will often go well above 5000.,0.9286528137561522,6160,system,base,en,267,raw
+48580904,2025-07-30T04:09:40.904844+00:00,2025-07-30 00:09:40,"Hussein came in at 689. Julian is a whole other animal though, especially at just 19 and going into",0.9286528137561522,6799,system,base,en,295,raw
+48580904,2025-07-30T04:09:40.904844+00:00,2025-07-30 00:09:40,the blood test.,0.8242058072771344,2000,system,base,en,86,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,I was honestly very skeptical about his nadi status.,0.9263786609915606,3120,system,base,en,135,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"His testosterone came back at 672, and all the other hormones were normal too.",0.9263786609915606,4480,system,base,en,194,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"It's always palisable someone used in the past, but Julian wants to be Mr. Olympia one",0.9263786609915606,3919,system,base,en,170,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"day, so if he really is nadi now, we might look back on his physique and think maybe",0.9263786609915606,4320,system,base,en,187,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,he just was one and a billion.,0.9263786609915606,1400,system,base,en,60,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"Okay, the internet thinks both of these influencers are lying about being natural, and I'm not",0.9263786609915606,4479,system,base,en,194,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"a fan of fake nadi's, so I came up with a plan.",0.9263786609915606,2360,system,base,en,102,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"I invited them to fly out to film a workout together, but at the last minute, set out like",0.9263786609915606,4359,system,base,en,189,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"to blood test them, with only 48 hours notice.",0.9237025169494711,2800,system,base,en,121,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,"I have a medical doctor measure their testosterone levels, compare them to mine, and see whether",0.9237025169494711,4280,system,base,en,186,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,or not they fall within the natural range.,0.9237025169494711,2159,system,base,en,93,raw
+48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,Let's start with Hussein.,0.9237025169494711,840,system,base,en,36,raw
+48635325,2025-07-30T04:10:35.325608+00:00,2025-07-30 00:10:35,"Everyone thinks he's on steroids because of this transformation, which took him just",0.9177511882781982,3920,system,base,en,170,raw
+48635325,2025-07-30T04:10:35.325608+00:00,2025-07-30 00:10:35,three years to achieve.,0.9177511882781982,1719,system,base,en,74,raw

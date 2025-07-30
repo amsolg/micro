@@ -529,11 +529,15 @@ class TranscriptionEngine:
                     avg_logprob = getattr(segment, 'avg_logprob', -1.0)
                     confidence = max(0.0, min(1.0, (avg_logprob + 3.0) / 3.0))
                     
+                    # Calculate the actual timestamp for this segment
+                    # segment.start is the offset in seconds from the beginning of the audio block
+                    segment_timestamp = block_timestamp + segment.start
+                    
                     transcription_segment = TranscriptionSegment(
                         text=segment.text.strip(),
                         confidence=confidence,
                         source=source,
-                        timestamp=block_timestamp,  # Use block creation timestamp instead of current time
+                        timestamp=segment_timestamp,  # Use calculated segment timestamp
                         start_time=segment.start,
                         end_time=segment.end,
                         duration_ms=int((segment.end - segment.start) * 1000),
@@ -559,7 +563,7 @@ class TranscriptionEngine:
                     
                     logger.info(
                         f"✓ {source}: '{transcription_segment.text}' "
-                        f"(conf={confidence:.2f}, {transcription_time:.2f}s, block_ts={block_timestamp})"
+                        f"(conf={confidence:.2f}, {transcription_time:.2f}s, seg_ts={segment_timestamp:.3f})"
                     )
         
         except Exception as e:
@@ -1532,11 +1536,15 @@ class DualTranscriptionEngine:
                     avg_logprob = getattr(segment, 'avg_logprob', -1.0)
                     confidence = max(0.0, min(1.0, (avg_logprob + 3.0) / 3.0))
                     
+                    # Calculate the actual timestamp for this segment
+                    # segment.start is the offset in seconds from the beginning of the audio block
+                    segment_timestamp = block_timestamp + segment.start
+                    
                     transcription_segment = TranscriptionSegment(
                         text=segment.text.strip(),
                         confidence=confidence,
                         source=source,
-                        timestamp=block_timestamp,
+                        timestamp=segment_timestamp,  # Use calculated segment timestamp
                         start_time=segment.start,
                         end_time=segment.end,
                         duration_ms=int((segment.end - segment.start) * 1000),
@@ -1562,7 +1570,7 @@ class DualTranscriptionEngine:
                     
                     logger.info(
                         f"✓ {source}: '{transcription_segment.text}' "
-                        f"(conf={confidence:.2f}, {transcription_time:.2f}s, lang={transcription_segment.language}, block_ts={block_timestamp})"
+                        f"(conf={confidence:.2f}, {transcription_time:.2f}s, lang={transcription_segment.language}, seg_ts={segment_timestamp:.3f})"
                     )
         
         except Exception as e:
