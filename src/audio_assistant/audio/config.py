@@ -22,12 +22,12 @@ class AudioConfig:
     input_device_index: Optional[int] = None  # Use default microphone if None
 
     # Threading and queue parameters
-    max_queue_size: int = 300  # Maximum audio chunks in queue (reduced for block-based processing)
+    max_queue_size: int = 10000  # Maximum audio chunks in queue (increased for extended buffering)
     capture_timeout: float = 1.0  # Timeout for capture operations in seconds
 
     # Block-based processing parameters
-    max_block_queue_size: int = 100  # Maximum number of blocks in transcription queue
-    max_chunks_per_block: int = 300  # Maximum chunks per block before forced completion
+    max_block_queue_size: int = 1000  # Maximum number of blocks in transcription queue (increased capacity)
+    # Note: No limit on chunks per block to support 24/7 operation without overflow risk
 
     # Error handling
     max_retry_attempts: int = 3  # Maximum retries for device recovery
@@ -81,6 +81,3 @@ class AudioConfig:
 
         if self.max_block_queue_size <= 0:
             raise ValueError("Max block queue size must be positive")
-
-        if self.max_chunks_per_block <= 0:
-            raise ValueError("Max chunks per block must be positive")

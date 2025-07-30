@@ -5,7 +5,7 @@ import queue
 import threading
 import time
 import struct
-from typing import Dict, List, Optional, Callable
+from typing import Dict, List, Optional, Callable, Union
 from collections import deque
 
 import dearpygui.dearpygui as dpg
@@ -13,7 +13,7 @@ import pyaudio
 
 from ..audio import AudioConfig, MicrophoneCapture, SystemAudioCapture
 from ..audio.level_analyzer import AudioLevelAnalyzer
-from ..transcription import TranscriptionEngine, TranscriptionSegment, TranscriptionConfig
+from ..transcription import TranscriptionEngine, TranscriptionSegment, TranscriptionConfig, DualTranscriptionEngine, DualTranscriptionConfig
 
 
 logger = logging.getLogger(__name__)
@@ -31,9 +31,13 @@ class MicroAudioUI:
         self.mic_capture: Optional[MicrophoneCapture] = None
         self.system_capture: Optional[SystemAudioCapture] = None
         
-        # Transcription engine
-        self.transcription_engine: Optional[TranscriptionEngine] = None
+        # Transcription engine (can be single or dual)
+        self.transcription_engine: Optional[Union[TranscriptionEngine, DualTranscriptionEngine]] = None
         self.transcription_active = False
+        
+        # Individual transcription status
+        self.mic_transcription_active = False
+        self.system_transcription_active = False
         
         # Queue for thread-safe UI updates from transcription callbacks
         self.ui_update_queue: queue.Queue = queue.Queue()
@@ -49,11 +53,8 @@ class MicroAudioUI:
         self.selected_mic_device = None
         self.selected_system_device = None
         
-        # Statistics
+        # Simplified statistics for 24/7 operation
         self.mic_stats = {
-            'chunks_processed': 0,
-            'bytes_processed': 0,
-            'max_amplitude': 0,
             'current_level': 0,
             'start_time': None
         }
@@ -169,23 +170,13 @@ class MicroAudioUI:
                     overlay="0%"
                 )
             
-            with dpg.group(horizontal=True):
-                dpg.add_text("Peak: ")
-                dpg.add_progress_bar(
-                    default_value=0.0,
-                    width=300,
-                    tag=f"{source}_peak_bar",
-                    overlay="0%"
-                )
+            # Peak bar removed to clean up UI for 24/7 operation
             
             # Statistics
             dpg.add_spacer(height=5)
             dpg.add_text("Statistics:", color=(180, 180, 180))
-            dpg.add_text("Chunks: 0", tag=f"{source}_chunks_text")
-            dpg.add_text("Total: 0 bytes", tag=f"{source}_bytes_text") 
-            dpg.add_text("Rate: 0 B/s", tag=f"{source}_rate_text")
-            dpg.add_text("Queue: 0/300", tag=f"{source}_queue_text", color=(255, 200, 150))
-            dpg.add_text("Blocks: 0/100", tag=f"{source}_blocks_text", color=(150, 255, 150))
+            dpg.add_text("Queue: 0/10000", tag=f"{source}_queue_text", color=(255, 200, 150))
+            dpg.add_text("Blocks: 0/1000", tag=f"{source}_blocks_text", color=(150, 255, 150))
             
             # Simple waveform plot
             with dpg.plot(label="Audio Waveform", height=150, width=420, tag=f"{source}_plot"):
@@ -199,11 +190,11 @@ class MicroAudioUI:
             dpg.add_text(title, color=(200, 255, 200))
             dpg.add_separator()
             
-            # Transcript text area
+            # Transcript text area - full width
             dpg.add_input_text(
                 multiline=True,
                 readonly=True,
-                width=430,
+                width=-1,  # Full width
                 height=120,
                 tag=f"{tag}_text",
                 default_value="[Waiting for transcription...]"
@@ -229,7 +220,7 @@ class MicroAudioUI:
             dpg.add_input_text(
                 multiline=True,
                 readonly=True,
-                width=430,
+                width=-1,  # Full width
                 height=80,
                 tag=f"{tag}_function",
                 default_value="[No function calls detected]"
@@ -326,48 +317,128 @@ class MicroAudioUI:
             )
     
     def _create_transcription_controls(self):
-        """Create transcription settings controls."""
-        dpg.add_text("Model Settings:", color=(200, 200, 200))
+        """Create dual transcription settings controls."""
+        # Microphone model settings
+        dpg.add_text(">> Microphone Model:", color=(150, 255, 150))
         
         with dpg.group(horizontal=True):
-            dpg.add_text("Model Size:")
+            dpg.add_text("Model:")
             dpg.add_combo(
                 items=[
-                    "tiny.en", "base", "small", "medium.en", 
+                    "tiny", "base", "small", "medium", 
                     "large-v1", "large-v2", "large-v3",
                     "distil-large-v2", "distil-large-v3"
                 ],
-                default_value="distil-large-v3",
+                default_value="large-v3",
                 width=150,
-                tag="model_size_combo"
+                tag="mic_model_combo"
             )
+        
+        with dpg.group(horizontal=True):
+            dpg.add_text("Language:")
+            dpg.add_combo(
+                items=["French", "English", "Auto-detect"],
+                default_value="French",  # Default to French for microphone
+                width=120,
+                tag="mic_language_combo"
+            )
+        
+        dpg.add_spacer(height=5)
+        
+        # System audio model settings
+        dpg.add_text(">> System Audio Model:", color=(255, 150, 150))
+        
+        with dpg.group(horizontal=True):
+            dpg.add_text("Model:")
+            dpg.add_combo(
+                items=[
+                    "tiny", "base", "small", "medium", 
+                    "large-v1", "large-v2", "large-v3",
+                    "distil-large-v2", "distil-large-v3"
+                ],
+                default_value="base",
+                width=150,
+                tag="system_model_combo"
+            )
+        
+        with dpg.group(horizontal=True):
+            dpg.add_text("Language:")
+            dpg.add_combo(
+                items=["French", "English", "Auto-detect"],
+                default_value="Auto-detect",  # Default to auto-detect for system audio
+                width=120,
+                tag="system_language_combo"
+            )
+        
+        dpg.add_spacer(height=5)
+        
+        # Shared settings
+        dpg.add_text(">> Shared Settings:", color=(200, 200, 200))
         
         with dpg.group(horizontal=True):
             dpg.add_text("Device:")
             dpg.add_combo(
                 items=["auto", "cpu", "cuda"],
                 default_value="cpu", 
-                width=150,
+                width=120,
                 tag="transcription_device_combo"
             )
         
-        dpg.add_checkbox(label="Enable VAD", tag="vad_checkbox", default_value=False)
-        dpg.add_checkbox(label="Real-time Mode", tag="realtime_mode_checkbox", default_value=True)
+        dpg.add_checkbox(label="Enable VAD", tag="vad_checkbox", default_value=True)
         
-        # Transcription control buttons
+        # Individual transcription control buttons
         dpg.add_spacer(height=10)
+        dpg.add_text("Individual Transcription Controls:", color=(200, 200, 200))
+        
+        # Microphone transcription controls
         with dpg.group(horizontal=True):
+            dpg.add_text("Microphone:", color=(150, 255, 150))
             dpg.add_button(
-                label="Start Transcription",
-                tag="transcription_start_btn",
-                callback=self._start_transcription,
-                width=120
+                label="Start Mic",
+                tag="mic_transcription_start_btn",
+                callback=self._start_mic_transcription,
+                width=80
             )
             dpg.add_button(
-                label="Stop Transcription",
+                label="Stop Mic",
+                tag="mic_transcription_stop_btn", 
+                callback=self._stop_mic_transcription,
+                width=80,
+                enabled=False
+            )
+        
+        # System audio transcription controls
+        with dpg.group(horizontal=True):
+            dpg.add_text("System Audio:", color=(255, 150, 150))
+            dpg.add_button(
+                label="Start System",
+                tag="system_transcription_start_btn",
+                callback=self._start_system_transcription,
+                width=100
+            )
+            dpg.add_button(
+                label="Stop System",
+                tag="system_transcription_stop_btn", 
+                callback=self._stop_system_transcription,
+                width=100,
+                enabled=False
+            )
+        
+        # Combined controls for convenience
+        dpg.add_spacer(height=5)
+        with dpg.group(horizontal=True):
+            dpg.add_text("Combined:")
+            dpg.add_button(
+                label="Start Both",
+                tag="transcription_start_btn",
+                callback=self._start_both_transcription,
+                width=80
+            )
+            dpg.add_button(
+                label="Stop Both",
                 tag="transcription_stop_btn", 
-                callback=self._stop_transcription,
-                width=120,
+                callback=self._stop_both_transcription,
+                width=80,
                 enabled=False
             )
         
@@ -430,7 +501,7 @@ class MicroAudioUI:
         dpg.add_input_text(
             multiline=True,
             readonly=True,
-            width=430,
+            width=-1,  # Full width
             height=80,
             tag="log_text",
             default_value="UI initialized successfully\nReady for audio capture"
@@ -515,7 +586,7 @@ class MicroAudioUI:
                 format_bits=16,
                 chunk_size=1024,
                 input_device_index=self.selected_mic_device,
-                max_queue_size=300  # Reduced for block-based processing
+                max_queue_size=10000  # High capacity for 24/7 operation
             )
             
             # Start capture
@@ -552,9 +623,6 @@ class MicroAudioUI:
             
             # Reset statistics but keep audio data for visualization
             self.mic_stats = {
-                'chunks_processed': 0,
-                'bytes_processed': 0,
-                'max_amplitude': 0,
                 'current_level': 0,
                 'start_time': None
             }
@@ -585,7 +653,7 @@ class MicroAudioUI:
                 channels=2,  # System audio is usually stereo
                 format_bits=16,
                 chunk_size=2048,  # Larger chunks for system audio
-                max_queue_size=300  # Reduced for block-based processing
+                max_queue_size=10000  # High capacity for 24/7 operation
             )
             
             # Start capture
@@ -631,9 +699,6 @@ class MicroAudioUI:
             
             # Reset statistics but keep audio data for visualization
             self.system_stats = {
-                'chunks_processed': 0,
-                'bytes_processed': 0,
-                'max_amplitude': 0,
                 'current_level': 0,
                 'start_time': None
             }
@@ -661,97 +726,200 @@ class MicroAudioUI:
             # Don't re-raise the exception to prevent UI crash
     
     def _start_transcription(self):
-        """Start transcription engine."""
-        if self.transcription_active:
+        """Legacy method - delegates to start both transcriptions."""
+        self._start_both_transcription()
+    
+    def _start_mic_transcription(self):
+        """Start only microphone transcription."""
+        if self.mic_transcription_active:
             return
         
         try:
-            # Get transcription settings from UI
-            model_size = dpg.get_value("model_size_combo")
-            device = dpg.get_value("transcription_device_combo")
-            vad_enabled = dpg.get_value("vad_checkbox")
+            # Ensure we have a dual transcription engine
+            if not self.transcription_engine:
+                self._initialize_dual_engine()
             
-            # Create transcription config
-            transcription_config = TranscriptionConfig(
-                model_size=model_size,
-                device=device,
-                vad_filter=vad_enabled,
-                beam_size=1 if dpg.get_value("realtime_mode_checkbox") else 5,
-                temperature=0.0,  # Use deterministic output
-                chunk_length_s=5.0,  # Process in 5-second chunks
-            )
+            # Start microphone processing
+            self.transcription_engine.start_mic_processing()
+            self.mic_transcription_active = True
             
-            # Initialize transcription engine
-            self.transcription_engine = TranscriptionEngine(transcription_config)
+            # Update UI buttons
+            dpg.configure_item("mic_transcription_start_btn", enabled=False)
+            dpg.configure_item("mic_transcription_stop_btn", enabled=True)
             
-            self._log("Initializing transcription model...")
-            dpg.set_value("status_text", "Loading Model...")
-            dpg.configure_item("status_text", color=(255, 255, 100))
+            # Update combined button state
+            self._update_combined_button_state()
             
-            # Initialize model (this may take several seconds)
-            self.transcription_engine.initialize_model()
-            
-            # Set audio sources
-            self.transcription_engine.set_audio_sources(
-                mic_capture=self.mic_capture,
-                system_capture=self.system_capture
-            )
-            
-            # Set callbacks for real-time display
-            self.transcription_engine.set_callbacks(
-                mic_callback=self._on_mic_transcription,
-                system_callback=self._on_system_transcription
-            )
-            
-            # Start processing
-            self.transcription_engine.start_processing()
-            
-            self.transcription_active = True
-            
-            # Update UI
-            dpg.configure_item("transcription_start_btn", enabled=False)
-            dpg.configure_item("transcription_stop_btn", enabled=True)
-            dpg.set_value("status_text", "Transcription Active")
-            dpg.configure_item("status_text", color=(255, 100, 255))
-            
-            self._log("Transcription started successfully")
+            self._log("Microphone transcription started")
             
         except Exception as e:
-            self._log(f"Failed to start transcription: {e}")
-            dpg.set_value("status_text", "Error")
-            dpg.configure_item("status_text", color=(255, 100, 100))
-            
-            # Cleanup on error
+            self._log(f"Failed to start microphone transcription: {e}")
+    
+    def _stop_mic_transcription(self):
+        """Stop microphone transcription."""
+        if not self.mic_transcription_active:
+            return
+        
+        try:
             if self.transcription_engine:
-                try:
-                    self.transcription_engine.stop_processing()
-                except:
-                    pass
-                self.transcription_engine = None
+                self.transcription_engine.stop_mic_processing()
+            
+            self.mic_transcription_active = False
+            
+            # Update UI buttons
+            dpg.configure_item("mic_transcription_start_btn", enabled=True)
+            dpg.configure_item("mic_transcription_stop_btn", enabled=False)
+            
+            # Update combined button state
+            self._update_combined_button_state()
+            
+            self._log("Microphone transcription stopped")
+            
+        except Exception as e:
+            self._log(f"Error stopping microphone transcription: {e}")
+    
+    def _start_system_transcription(self):
+        """Start only system audio transcription."""
+        if self.system_transcription_active:
+            return
+        
+        try:
+            # Ensure we have a dual transcription engine
+            if not self.transcription_engine:
+                self._initialize_dual_engine()
+            
+            # Start system processing
+            self.transcription_engine.start_system_processing()
+            self.system_transcription_active = True
+            
+            # Update UI buttons
+            dpg.configure_item("system_transcription_start_btn", enabled=False)
+            dpg.configure_item("system_transcription_stop_btn", enabled=True)
+            
+            # Update combined button state
+            self._update_combined_button_state()
+            
+            self._log("System audio transcription started")
+            
+        except Exception as e:
+            self._log(f"Failed to start system audio transcription: {e}")
+    
+    def _stop_system_transcription(self):
+        """Stop system audio transcription."""
+        if not self.system_transcription_active:
+            return
+        
+        try:
+            if self.transcription_engine:
+                self.transcription_engine.stop_system_processing()
+            
+            self.system_transcription_active = False
+            
+            # Update UI buttons
+            dpg.configure_item("system_transcription_start_btn", enabled=True)
+            dpg.configure_item("system_transcription_stop_btn", enabled=False)
+            
+            # Update combined button state
+            self._update_combined_button_state()
+            
+            self._log("System audio transcription stopped")
+            
+        except Exception as e:
+            self._log(f"Error stopping system audio transcription: {e}")
+    
+    def _start_both_transcription(self):
+        """Start both microphone and system transcription."""
+        try:
+            if not self.mic_transcription_active:
+                self._start_mic_transcription()
+            if not self.system_transcription_active:
+                self._start_system_transcription()
+            
+            self._log("Both transcriptions started")
+            
+        except Exception as e:
+            self._log(f"Error starting both transcriptions: {e}")
+    
+    def _stop_both_transcription(self):
+        """Stop both microphone and system transcription."""
+        try:
+            if self.mic_transcription_active:
+                self._stop_mic_transcription()
+            if self.system_transcription_active:
+                self._stop_system_transcription()
+            
+            self._log("Both transcriptions stopped")
+            
+        except Exception as e:
+            self._log(f"Error stopping both transcriptions: {e}")
+    
+    def _initialize_dual_engine(self):
+        """Initialize the dual transcription engine if not already done."""
+        if self.transcription_engine:
+            return
+        
+        # Get transcription settings from UI
+        mic_model = dpg.get_value("mic_model_combo")
+        mic_language = self._convert_ui_language(dpg.get_value("mic_language_combo"))
+        system_model = dpg.get_value("system_model_combo")
+        system_language = self._convert_ui_language(dpg.get_value("system_language_combo"))
+        device = dpg.get_value("transcription_device_combo")
+        vad_enabled = dpg.get_value("vad_checkbox")
+        
+        # Create dual transcription config
+        dual_config = DualTranscriptionConfig(
+            mic_model_size=mic_model,
+            mic_language=mic_language,
+            mic_device=device,
+            system_model_size=system_model,
+            system_language=system_language,
+            system_device=device,
+            vad_filter=vad_enabled,
+            beam_size=5,  # Use standard beam size for accuracy
+            temperature=0.0,  # Use deterministic output
+            chunk_length_s=5.0,  # Process in 5-second chunks
+        )
+        
+        # Initialize dual transcription engine
+        self.transcription_engine = DualTranscriptionEngine(dual_config)
+        
+        self._log("Initializing dual transcription models...")
+        dpg.set_value("status_text", "Loading Models...")
+        dpg.configure_item("status_text", color=(255, 255, 100))
+        
+        # Initialize both models (this may take several seconds)
+        self.transcription_engine.initialize_models()
+        
+        # Set audio sources
+        self.transcription_engine.set_audio_sources(
+            mic_capture=self.mic_capture,
+            system_capture=self.system_capture
+        )
+        
+        # Set callbacks for real-time display
+        self.transcription_engine.set_callbacks(
+            mic_callback=self._on_mic_transcription,
+            system_callback=self._on_system_transcription
+        )
+        
+        dpg.set_value("status_text", "Models Ready")
+        dpg.configure_item("status_text", color=(100, 255, 100))
+    
+    def _update_combined_button_state(self):
+        """Update the combined start/stop button states based on individual status."""
+        both_active = self.mic_transcription_active and self.system_transcription_active
+        any_active = self.mic_transcription_active or self.system_transcription_active
+        
+        # Update combined buttons
+        dpg.configure_item("transcription_start_btn", enabled=not both_active)
+        dpg.configure_item("transcription_stop_btn", enabled=any_active)
+        
+        # Update overall transcription status
+        self.transcription_active = any_active
     
     def _stop_transcription(self):
-        """Stop transcription engine."""
-        if not self.transcription_active:
-            return
-        
-        try:
-            if self.transcription_engine:
-                self._log("Stopping transcription...")
-                self.transcription_engine.stop_processing()
-                self.transcription_engine = None
-            
-            self.transcription_active = False
-            
-            # Update UI
-            dpg.configure_item("transcription_start_btn", enabled=True)
-            dpg.configure_item("transcription_stop_btn", enabled=False)
-            dpg.set_value("status_text", "Ready")
-            dpg.configure_item("status_text", color=(100, 255, 100))
-            
-            self._log("Transcription stopped")
-            
-        except Exception as e:
-            self._log(f"Error stopping transcription: {e}")
+        """Legacy method - delegates to stop both transcriptions."""
+        self._stop_both_transcription()
     
     def _on_mic_transcription(self, segment: TranscriptionSegment):
         """Handle microphone transcription results."""
@@ -795,12 +963,13 @@ class MicroAudioUI:
         try:
             # Update raw transcript display
             current_text = dpg.get_value("mic_raw_text")
-            timestamp = time.strftime("%H:%M:%S")
+            # Use the actual timestamp from the audio block (first chunk timestamp)
+            timestamp = time.strftime("%H:%M:%S", time.localtime(segment.timestamp))
             new_text = f"[{timestamp}] {segment.text}\n{current_text}"
             
-            # Keep only last 500 characters to prevent UI slowdown
-            if len(new_text) > 500:
-                new_text = new_text[:500]
+            # Keep only last 2000 characters for longer display duration
+            if len(new_text) > 2000:
+                new_text = new_text[:2000]
             
             dpg.set_value("mic_raw_text", new_text)
             
@@ -822,12 +991,13 @@ class MicroAudioUI:
         try:
             # Update raw transcript display
             current_text = dpg.get_value("system_raw_text")
-            timestamp = time.strftime("%H:%M:%S")
+            # Use the actual timestamp from the audio block (first chunk timestamp)
+            timestamp = time.strftime("%H:%M:%S", time.localtime(segment.timestamp))
             new_text = f"[{timestamp}] {segment.text}\n{current_text}"
             
-            # Keep only last 500 characters to prevent UI slowdown
-            if len(new_text) > 500:
-                new_text = new_text[:500]
+            # Keep only last 2000 characters for longer display duration
+            if len(new_text) > 2000:
+                new_text = new_text[:2000]
             
             dpg.set_value("system_raw_text", new_text)
             
@@ -871,14 +1041,10 @@ class MicroAudioUI:
             # Reset progress bars
             dpg.set_value(f"{source}_level_bar", 0.0)
             dpg.configure_item(f"{source}_level_bar", overlay="0%")
-            dpg.set_value(f"{source}_peak_bar", 0.0)
-            dpg.configure_item(f"{source}_peak_bar", overlay="0%")
             
-            # Reset statistics text
-            dpg.set_value(f"{source}_chunks_text", "Chunks: 0")
-            dpg.set_value(f"{source}_bytes_text", "Total: 0 bytes")
-            dpg.set_value(f"{source}_rate_text", "Rate: 0 B/s")
-            dpg.set_value(f"{source}_queue_text", "Queue: 0/13000")
+            # Reset queue statistics
+            dpg.set_value(f"{source}_queue_text", "Queue: 0/10000")
+            dpg.set_value(f"{source}_blocks_text", "Blocks: 0/1000")
             
             # Clear waveform plot
             dpg.set_value(f"{source}_waveform", [[], []])
@@ -896,10 +1062,7 @@ class MicroAudioUI:
                     chunk, 16, 1  # Assuming 16-bit mono for UI processing
                 )
                 
-                # Update statistics
-                stats['chunks_processed'] += 1
-                stats['bytes_processed'] += len(chunk)
-                stats['max_amplitude'] = max(stats['max_amplitude'], raw_peak)
+                # Update only essential statistics for 24/7 operation
                 stats['current_level'] = raw_rms
                 
                 # Store samples for waveform (downsample)
@@ -939,24 +1102,12 @@ class MicroAudioUI:
             final_transcription_queue_size = transcription_queue.qsize()
             logger.info(f"{source} - After processing: UI queue: {final_ui_queue_size}, Transcription queue: {final_transcription_queue_size}")
             
-            # Update UI elements
-            elapsed = time.time() - stats['start_time'] if stats['start_time'] else 1
-            rate = stats['bytes_processed'] / elapsed
-            
-            # Progress bars
+            # Update UI elements with simplified display for 24/7 operation
+            # Progress bars - only current level
             current_percent = min(100, (stats['current_level'] / 32767.0) * 100 * 5)  # Scale up
-            max_percent = min(100, (stats['max_amplitude'] / 32767.0) * 100)
             
             dpg.set_value(f"{source}_level_bar", current_percent / 100.0)
             dpg.configure_item(f"{source}_level_bar", overlay=f"{current_percent:.1f}%")
-            
-            dpg.set_value(f"{source}_peak_bar", max_percent / 100.0)
-            dpg.configure_item(f"{source}_peak_bar", overlay=f"{max_percent:.1f}%")
-            
-            # Statistics text
-            dpg.set_value(f"{source}_chunks_text", f"Chunks: {stats['chunks_processed']:,}")
-            dpg.set_value(f"{source}_bytes_text", f"Total: {stats['bytes_processed']:,} bytes")
-            dpg.set_value(f"{source}_rate_text", f"Rate: {rate:.0f} B/s")
             
             # Queue status - Display TRANSCRIPTION queue status (what user cares about)
             max_queue = transcription_queue.maxsize if hasattr(transcription_queue, 'maxsize') else 300
@@ -1032,6 +1183,22 @@ class MicroAudioUI:
             
         except Exception as e:
             logger.debug(f"Error updating {source} queue count: {e}")
+    
+    def _convert_ui_language(self, ui_language: str) -> str:
+        """Convert UI language choice to language code.
+        
+        Args:
+            ui_language: Language from UI combo ("French", "English", "Auto-detect").
+            
+        Returns:
+            Language code ("fr", "en", "auto").
+        """
+        language_map = {
+            "French": "fr",
+            "English": "en", 
+            "Auto-detect": "auto"
+        }
+        return language_map.get(ui_language, "auto")
     
     def _log(self, message: str):
         """Add message to log display."""

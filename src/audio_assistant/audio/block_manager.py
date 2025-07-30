@@ -26,7 +26,6 @@ class BlockManager:
                  sample_rate: int,
                  channels: int,
                  format_bits: int,
-                 max_chunks_per_block: int = 300,
                  max_block_queue_size: int = 100):
         """Initialize the BlockManager.
         
@@ -35,14 +34,12 @@ class BlockManager:
             sample_rate: Audio sample rate in Hz.
             channels: Number of audio channels.
             format_bits: Bit depth (8, 16, 24, or 32).
-            max_chunks_per_block: Maximum chunks per block before forced completion.
             max_block_queue_size: Maximum number of blocks in queue.
         """
         self.source = source
         self.sample_rate = sample_rate
         self.channels = channels
         self.format_bits = format_bits
-        self.max_chunks_per_block = max_chunks_per_block
         
         # Current block being built
         self.current_block: Optional[AudioBlock] = None
@@ -62,7 +59,7 @@ class BlockManager:
         }
         
         logger.info(f"BlockManager initialized for {source}: "
-                   f"max_chunks={max_chunks_per_block}, max_blocks={max_block_queue_size}")
+                   f"max_blocks={max_block_queue_size} (no chunk limit for 24/7 operation)")
     
     def add_chunk(self, chunk: bytes) -> None:
         """Add an audio chunk to the current block.
@@ -94,12 +91,8 @@ class BlockManager:
             # Add chunk to current block
             self.current_block.add_chunk(chunk)
             
-            # Check if block should be completed due to chunk limit
-            if self.current_block.chunk_count >= self.max_chunks_per_block:
-                chunk_count_before = self.current_block.chunk_count
-                self._complete_current_block("limit")
-                self.stats["blocks_completed_by_limit"] += 1
-                logger.debug(f"Block completed by chunk limit: {chunk_count_before} chunks")
+            # No automatic chunk limit completion for 24/7 operation
+            # Blocks are only completed by external logic (e.g., silence detection)
     
     def check_completion_by_level(self, audio_level: float, threshold: float) -> Optional[AudioBlock]:
         """Check if existing block should be completed based on audio level.

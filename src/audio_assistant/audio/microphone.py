@@ -12,6 +12,7 @@ from .config import AudioConfig
 from .level_analyzer import AudioLevelAnalyzer
 from .block_manager import BlockManager
 from .audio_block import AudioBlock
+from .audio_chunk import AudioChunk, AudioChunkMetadata, create_audio_chunk
 
 
 logger = logging.getLogger(__name__)
@@ -53,15 +54,97 @@ class MicrophoneCapture:
             sample_rate=config.sample_rate,
             channels=config.channels,
             format_bits=config.format_bits,
-            max_chunks_per_block=config.max_chunks_per_block,
             max_block_queue_size=config.max_block_queue_size
         )
 
+        # Chunk tracking with metadata
+        self._sequence_number = 0  # Sequential chunk counter
+        self._capture_start_time = 0.0  # Timestamp when capture started
+        
+        # New block creation logic state
+        self._consecutive_silent_chunks = 0  # Track consecutive silent chunks
+        self._silent_threshold = 0.01  # 1% level threshold for silence
+        
         # State tracking
         self._is_capturing = False
         self._capture_lock = threading.Lock()
 
         logger.info(f"Initialized MicrophoneCapture with config: {config}")
+
+    def _calculate_required_silent_chunks(self, queue_size: int) -> int:
+        """Calculate required consecutive silent chunks based on queue size.
+        
+        Logic:
+        - x = 5 when queue count < 500
+        - x = 4 when queue count >= 500 and < 700  
+        - x = 3 when queue count >= 700
+        
+        Args:
+            queue_size: Current number of chunks in the audio queue.
+            
+        Returns:
+            Required number of consecutive silent chunks for block creation.
+        """
+        if queue_size < 500:
+            return 5
+        elif queue_size < 700:
+            return 4
+        else:
+            return 3
+
+    def _create_block_from_all_chunks(self) -> None:
+        """Create an AudioBlock from ALL chunks in the queue when conditions are met.
+        
+        This method empties the entire chunk queue and creates a single block.
+        The block's timestamp will be from the first chunk.
+        """
+        try:
+            queue_size = self._audio_queue.qsize()
+            if queue_size == 0:
+                return
+                
+            collected_chunks = []
+            first_chunk_timestamp = None
+            
+            # Collect ALL chunks from the queue
+            while not self._audio_queue.empty():
+                try:
+                    audio_chunk = self._audio_queue.get_nowait()
+                    collected_chunks.append(audio_chunk.data)  # Extract raw bytes for block
+                    
+                    # Store timestamp from first chunk
+                    if first_chunk_timestamp is None:
+                        first_chunk_timestamp = audio_chunk.metadata.timestamp
+                        
+                except queue.Empty:
+                    break
+            
+            if collected_chunks:
+                # Create block from collected raw bytes
+                completed_block = self.block_manager.create_block_from_chunks(collected_chunks)
+                
+                # Set the block timestamp to the first chunk's timestamp
+                if first_chunk_timestamp is not None:
+                    completed_block.timestamp = first_chunk_timestamp
+                
+                logger.info(f"Created microphone block from {len(collected_chunks)} chunks (first chunk timestamp: {first_chunk_timestamp:.3f}): {completed_block}")
+                
+                # Reset consecutive silent chunk counter after creating block
+                self._consecutive_silent_chunks = 0
+                
+        except Exception as e:
+            logger.warning(f"Error creating block from queue: {e}")
+
+    def _create_final_block(self) -> None:
+        """Create a final AudioBlock from any remaining chunks when stopping capture."""
+        try:
+            # Use the same logic as regular block creation
+            if self._audio_queue.qsize() > 0:
+                logger.info(f"Creating final block from {self._audio_queue.qsize()} remaining chunks")
+                self._create_block_from_all_chunks()
+                    
+        except Exception as e:
+            logger.warning(f"Error creating final block: {e}")
 
     def start_capture(self) -> None:
         """Start continuous microphone audio capture.
@@ -81,8 +164,11 @@ class MicrophoneCapture:
                 self._initialize_pyaudio()
                 self._initialize_stream()
 
-                # Reset stop event and start capture thread
+                # Reset stop event and initialize tracking
                 self._stop_event.clear()
+                self._sequence_number = 0
+                self._capture_start_time = time.time()
+                
                 self._capture_thread = threading.Thread(
                     target=self._capture_loop, name="MicrophoneCapture", daemon=True
                 )
@@ -116,6 +202,9 @@ class MicrophoneCapture:
                 self._capture_thread.join(timeout=5.0)
                 if self._capture_thread.is_alive():
                     logger.warning("Capture thread did not stop within timeout")
+
+            # Create final block from any remaining chunks
+            self._create_final_block()
 
             self._cleanup_resources()
             self._is_capturing = False
@@ -255,9 +344,9 @@ class MicrophoneCapture:
                     except queue.Empty:
                         pass  # Race condition, queue was cleared
 
-                # Process chunk through BlockManager for block-based transcription
+                # Create AudioChunk with metadata for all captured audio
                 try:
-                    # Calculate normalized RMS level (0.0 to 1.0)
+                    # Calculate audio levels for metadata
                     raw_rms = AudioLevelAnalyzer.calculate_rms_level(
                         audio_data, 
                         self._config.format_bits, 
@@ -268,50 +357,98 @@ class MicrophoneCapture:
                         self._config.format_bits
                     )
                     
-                    # Process chunks based on audio level threshold
-                    if normalized_level >= self._config.audio_level_threshold:
-                        # Add chunk to transcription queue (accumulate chunks)
-                        try:
-                            self._audio_queue.put_nowait(audio_data)
-                        except queue.Full:
-                            # Queue is full, drop oldest data and add new
-                            try:
-                                self._audio_queue.get_nowait()  # Remove oldest
-                                self._audio_queue.put_nowait(audio_data)
-                                logger.warning("Transcription audio queue full, dropped oldest chunk")
-                            except queue.Empty:
-                                pass  # Race condition, queue was cleared
-                    else:
-                        # Low-level chunk - create block from accumulated chunks and empty queue
-                        if not self._audio_queue.empty():
-                            # Collect all chunks from the queue
-                            accumulated_chunks = []
-                            try:
-                                while True:
-                                    chunk = self._audio_queue.get_nowait()
-                                    accumulated_chunks.append(chunk)
-                            except queue.Empty:
-                                pass
-                            
-                            # Create block from accumulated chunks
-                            if accumulated_chunks:
-                                completed_block = self.block_manager.create_block_from_chunks(accumulated_chunks)
-                                logger.info(f"Microphone block created from {len(accumulated_chunks)} chunks: {completed_block}")
-                            
-                            logger.debug(f"Chunk queue emptied: {len(accumulated_chunks)} chunks consumed")
-                        
-                except Exception as level_error:
-                    # If level calculation fails, add chunk anyway (assume high level)
-                    logger.warning(f"Audio level calculation failed: {level_error}, adding chunk anyway")
+                    # Calculate peak level
+                    peak_level = AudioLevelAnalyzer.calculate_peak_level(
+                        audio_data, 
+                        self._config.format_bits, 
+                        self._config.channels
+                    )
+                    
+                    # Create AudioChunk with metadata (no level threshold)
+                    audio_chunk = create_audio_chunk(
+                        audio_data=audio_data,
+                        rms_level=raw_rms,
+                        normalized_level=normalized_level,
+                        peak_level=peak_level,
+                        sequence_number=self._sequence_number,
+                        capture_start_time=self._capture_start_time,
+                        source="microphone",
+                        sample_rate=self._config.sample_rate,
+                        channels=self._config.channels,
+                        format_bits=self._config.format_bits
+                    )
+                    
+                    # Increment sequence number
+                    self._sequence_number += 1
+                    
+                    # Step 1: Every chunk gets into its chunk queue
                     try:
-                        self._audio_queue.put_nowait(audio_data)
+                        self._audio_queue.put_nowait(audio_chunk)
                     except queue.Full:
+                        # Queue is full, drop oldest data and add new
                         try:
                             self._audio_queue.get_nowait()  # Remove oldest
-                            self._audio_queue.put_nowait(audio_data)
-                            logger.warning("Transcription audio queue full, dropped oldest chunk")
+                            self._audio_queue.put_nowait(audio_chunk)
+                            logger.warning("Audio queue full, dropped oldest chunk")
                         except queue.Empty:
-                            pass
+                            pass  # Race condition, queue was cleared
+                    
+                    # Step 2: Check if chunk is silent (level below 1%)
+                    is_silent = normalized_level < self._silent_threshold
+                    
+                    if is_silent:
+                        self._consecutive_silent_chunks += 1
+                    else:
+                        self._consecutive_silent_chunks = 0  # Reset counter on non-silent chunk
+                    
+                    # Step 3: Check block creation conditions
+                    current_queue_size = self._audio_queue.qsize()
+                    required_silent_chunks = self._calculate_required_silent_chunks(current_queue_size)
+                    
+                    # Step 4: Create block if all conditions are met
+                    if (current_queue_size >= 50 and  # Condition 2.1: At least 50 chunks 
+                        self._consecutive_silent_chunks >= required_silent_chunks):  # Condition 2.2: x consecutive silent chunks
+                        
+                        logger.info(f"Block creation triggered: queue_size={current_queue_size}, consecutive_silent={self._consecutive_silent_chunks}, required_silent={required_silent_chunks}")
+                        self._create_block_from_all_chunks()  # Step 4: Dump entire queue into block
+                    
+                    logger.debug(f"Captured chunk {self._sequence_number}: level={normalized_level:.3f}, silent={is_silent}, consecutive_silent={self._consecutive_silent_chunks}/{required_silent_chunks}")
+                        
+                except Exception as level_error:
+                    # If level calculation fails, create chunk with default values
+                    logger.warning(f"Audio level calculation failed: {level_error}, using default values")
+                    try:
+                        audio_chunk = create_audio_chunk(
+                            audio_data=audio_data,
+                            rms_level=0.0,
+                            normalized_level=0.0,
+                            peak_level=0.0,
+                            sequence_number=self._sequence_number,
+                            capture_start_time=self._capture_start_time,
+                            source="microphone",
+                            sample_rate=self._config.sample_rate,
+                            channels=self._config.channels,
+                            format_bits=self._config.format_bits
+                        )
+                        
+                        self._sequence_number += 1
+                        
+                        # Add to queue (every chunk gets into queue)
+                        try:
+                            self._audio_queue.put_nowait(audio_chunk)
+                        except queue.Full:
+                            try:
+                                self._audio_queue.get_nowait()  # Remove oldest
+                                self._audio_queue.put_nowait(audio_chunk)
+                                logger.warning("Audio queue full, dropped oldest chunk")
+                            except queue.Empty:
+                                pass
+                        
+                        # Use default level (assume not silent) for consecutive chunk tracking
+                        self._consecutive_silent_chunks = 0
+                        
+                    except Exception as chunk_error:
+                        logger.warning(f"Error creating default audio chunk: {chunk_error}")
                 
                 retry_count = 0  # Reset retry count on success
 

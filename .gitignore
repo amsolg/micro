@@ -159,3 +159,21 @@ Desktop.ini
 *.ogg
 recordings/
 transcripts/
+
+# Temporary development files
+debug_*.py
+diagnose_*.py
+test_*.py  # Except in tests/ directory
+simple_*.py
+show_*.py
+transcribe_*.py
+
+# Personal data files
+*transcription*.txt
+*meeting*.txt
+
+# Temporary documentation
+comparison_analysis.md
+DETAILED_IMPLEMENTATION_REPORT.md
+refactoring_summary.md
+install_ffmpeg.md

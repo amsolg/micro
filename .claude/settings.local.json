@@ -18,7 +18,15 @@
       "Bash(git push:*)",
       "Bash(timeout:*)",
       "Bash(grep:*)",
-      "WebFetch(domain:github.com)"
+      "WebFetch(domain:github.com)",
+      "Bash(pip show:*)",
+      "Bash(winget install:*)",
+      "Bash(where:*)",
+      "Bash(refreshenv)",
+      "Bash(ffmpeg:*)",
+      "Bash(find:*)",
+      "Bash(ls:*)",
+      "Bash(test:*)"
     ],
     "deny": []
   }
