@@ -14,6 +14,7 @@ import pyaudio
 from ..audio import AudioConfig, MicrophoneCapture, SystemAudioCapture
 from ..audio.level_analyzer import AudioLevelAnalyzer
 from ..transcription import TranscriptionEngine, TranscriptionSegment, TranscriptionConfig, DualTranscriptionEngine, DualTranscriptionConfig
+from ..output import TranscriptionOutputIntegration, OutputConfig
 
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,9 @@ class MicroAudioUI:
         # Transcription engine (can be single or dual)
         self.transcription_engine: Optional[Union[TranscriptionEngine, DualTranscriptionEngine]] = None
         self.transcription_active = False
+        
+        # Output integration for CSV storage
+        self.output_integration: Optional[TranscriptionOutputIntegration] = None
         
         # Individual transcription status
         self.mic_transcription_active = False
@@ -883,6 +887,20 @@ class MicroAudioUI:
         # Initialize dual transcription engine
         self.transcription_engine = DualTranscriptionEngine(dual_config)
         
+        # Initialize output integration for CSV storage
+        output_config = OutputConfig(
+            enable_csv_output=True,
+            enable_cleanup=True,
+            cleanup_days=30,
+            include_chunk_count=True,
+            include_model_info=True
+        )
+        
+        self.output_integration = TranscriptionOutputIntegration(
+            output_config=output_config,
+            transcription_config=dual_config
+        )
+        
         self._log("Initializing dual transcription models...")
         dpg.set_value("status_text", "Loading Models...")
         dpg.configure_item("status_text", color=(255, 255, 100))
@@ -896,10 +914,10 @@ class MicroAudioUI:
             system_capture=self.system_capture
         )
         
-        # Set callbacks for real-time display
+        # Set callbacks for real-time display (these will also handle CSV storage)
         self.transcription_engine.set_callbacks(
-            mic_callback=self._on_mic_transcription,
-            system_callback=self._on_system_transcription
+            mic_callback=self._on_mic_transcription_with_storage,
+            system_callback=self._on_system_transcription_with_storage
         )
         
         dpg.set_value("status_text", "Models Ready")
@@ -936,6 +954,32 @@ class MicroAudioUI:
             self.ui_update_queue.put(("system_transcription", segment))
         except Exception as e:
             print(f"Error queuing system transcription: {e}")  # Use print since _log might also be thread-unsafe
+    
+    def _on_mic_transcription_with_storage(self, segment: TranscriptionSegment):
+        """Handle microphone transcription with both CSV storage and UI updates."""
+        try:
+            # First, save to CSV through output integration
+            if self.output_integration:
+                self.output_integration._on_microphone_transcription(segment)
+            
+            # Then handle UI updates using existing method
+            self._on_mic_transcription(segment)
+            
+        except Exception as e:
+            print(f"Error in mic transcription with storage: {e}")
+    
+    def _on_system_transcription_with_storage(self, segment: TranscriptionSegment):
+        """Handle system audio transcription with both CSV storage and UI updates."""
+        try:
+            # First, save to CSV through output integration
+            if self.output_integration:
+                self.output_integration._on_system_transcription(segment)
+            
+            # Then handle UI updates using existing method
+            self._on_system_transcription(segment)
+            
+        except Exception as e:
+            print(f"Error in system transcription with storage: {e}")
     
     def _process_ui_updates(self):
         """Process queued UI updates from transcription callbacks."""

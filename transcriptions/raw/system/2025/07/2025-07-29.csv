@@ -1,0 +1,2 @@
+block_id,timestamp_utc,timestamp_local,text_raw,confidence,duration_ms,source_device,model_name,language,chunk_count,processing_stage
+47287105,2025-07-30T03:48:07.105156+00:00,2025-07-29 23:48:07,This is a test transcription to verify CSV output works.,0.95,3000,system,unknown,en,130,raw
