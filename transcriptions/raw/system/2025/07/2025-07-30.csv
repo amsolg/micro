@@ -30,3 +30,187 @@ block_id,timestamp_utc,timestamp_local,text_raw,confidence,duration_ms,source_de
 48599691,2025-07-30T04:09:59.691681+00:00,2025-07-30 00:09:59,Let's start with Hussein.,0.9237025169494711,840,system,base,en,36,raw
 48635325,2025-07-30T04:10:35.325608+00:00,2025-07-30 00:10:35,"Everyone thinks he's on steroids because of this transformation, which took him just",0.9177511882781982,3920,system,base,en,170,raw
 48635325,2025-07-30T04:10:35.325608+00:00,2025-07-30 00:10:35,three years to achieve.,0.9177511882781982,1719,system,base,en,74,raw
+22392120,2025-07-31T00:39:52.120142+00:00,2025-07-30 20:39:52,"If you wanted me to, I could probably cry in the next 30 seconds.",0.915915460158617,3200,system,base,en,139,raw
+22395320,2025-07-31T00:39:55.320142+00:00,2025-07-30 20:39:55,Should I ask you?,0.915915460158617,1000,system,base,en,43,raw
+22396010,2025-07-31T00:39:56.010247+00:00,2025-07-30 20:39:56,Do you want me to?,0.8519965250183036,960,system,base,en,41,raw
+22396970,2025-07-31T00:39:56.970247+00:00,2025-07-30 20:39:56,Kind of.,0.8519965250183036,800,system,base,en,34,raw
+22397770,2025-07-31T00:39:57.770247+00:00,2025-07-30 20:39:57,Okay.,0.8519965250183036,500,system,base,en,21,raw
+22398179,2025-07-31T00:39:58.179082+00:00,2025-07-30 20:39:58,Just give me like a few seconds.,0.9102564138225001,1500,system,base,en,65,raw
+22399679,2025-07-31T00:39:59.679082+00:00,2025-07-30 20:39:59,Okay.,0.9102564138225001,500,system,base,en,21,raw
+22400179,2025-07-31T00:40:00.179082+00:00,2025-07-30 20:40:00,It's gonna happen.,0.9102564138225001,1000,system,base,en,43,raw
+22401179,2025-07-31T00:40:01.179082+00:00,2025-07-30 20:40:01,Do I talk or should I be silent?,0.9102564138225001,1000,system,base,en,43,raw
+22402179,2025-07-31T00:40:02.179082+00:00,2025-07-30 20:40:02,You can talk.,0.9102564138225001,500,system,base,en,21,raw
+22402445,2025-07-31T00:40:02.445313+00:00,2025-07-30 20:40:02,Are you channeling something right now?,0.9308712103150109,2000,system,base,en,86,raw
+22404586,2025-07-31T00:40:04.586337+00:00,2025-07-30 20:40:04,Just happens oh my god,0.7586262971162796,3320,system,base,en,144,raw
+22410685,2025-07-31T00:40:10.685212+00:00,2025-07-30 20:40:10,Cheers.,0.8960069470935398,500,system,base,en,21,raw
+22411185,2025-07-31T00:40:11.185212+00:00,2025-07-30 20:40:11,"It's a fun part, it's when it falls, and then you get it on your audition, and you're like, yes.",0.8960069470935398,4000,system,base,en,173,raw
+22415185,2025-07-31T00:40:15.185212+00:00,2025-07-30 20:40:15,"If you wanted me to, I could probably cry in the next 30 seconds.",0.8960069470935398,3200,system,base,en,139,raw
+22418385,2025-07-31T00:40:18.385212+00:00,2025-07-30 20:40:18,Should I ask you?,0.8960069470935398,1000,system,base,en,43,raw
+22427160,2025-07-31T00:40:27.160458+00:00,2025-07-30 20:40:27,Do you want me to?,0.8556134242702415,1120,system,base,en,48,raw
+22428280,2025-07-31T00:40:28.280457+00:00,2025-07-30 20:40:28,Kind of.,0.8556134242702415,720,system,base,en,31,raw
+22429000,2025-07-31T00:40:29.000458+00:00,2025-07-30 20:40:29,Okay.,0.8556134242702415,499,system,base,en,21,raw
+22573447,2025-07-31T00:42:53.447855+00:00,2025-07-30 20:42:53,Just give me like a few seconds.,0.9123263893983303,1500,system,base,en,65,raw
+22574947,2025-07-31T00:42:54.947855+00:00,2025-07-30 20:42:54,Okay.,0.9123263893983303,500,system,base,en,21,raw
+22575447,2025-07-31T00:42:55.447855+00:00,2025-07-30 20:42:55,It's gonna happen.,0.9123263893983303,1000,system,base,en,43,raw
+22576447,2025-07-31T00:42:56.447855+00:00,2025-07-30 20:42:56,Do I talk or should I be silent?,0.9123263893983303,1000,system,base,en,43,raw
+22577447,2025-07-31T00:42:57.447855+00:00,2025-07-30 20:42:57,You can talk.,0.9123263893983303,500,system,base,en,21,raw
+22577703,2025-07-31T00:42:57.703033+00:00,2025-07-30 20:42:57,Are you channeling something right now?,0.9327059677152922,2000,system,base,en,86,raw
+22579847,2025-07-31T00:42:59.847467+00:00,2025-07-30 20:42:59,Just happens.,0.7476128488779068,2460,system,base,en,106,raw
+22582307,2025-07-31T00:43:02.307467+00:00,2025-07-30 20:43:02,Oh my god.,0.7476128488779068,1200,system,base,en,52,raw
+22585990,2025-07-31T00:43:05.990271+00:00,2025-07-30 20:43:05,Cheers. It's a fun part is when it falls and you get it on your audition and you're like yes if you wish I was beautiful,0.8747558609272043,6380,system,base,en,277,raw
+22652210,2025-07-31T00:44:12.210191+00:00,2025-07-30 20:44:12,press the wrong floor. I'm looking for Lily Leclerc and this is not.,0.9003354529876493,3360,system,base,en,146,raw
+22655570,2025-07-31T00:44:15.570190+00:00,2025-07-30 20:44:15,"Nope, that's not. Welcome to Lily Leclerc.",0.9003354529876493,2320,system,base,en,100,raw
+22657890,2025-07-31T00:44:17.890191+00:00,2025-07-30 20:44:17,"You're probably used to seeing Angie sit here, but I promise to win you over too.",0.9003354529876493,4640,system,base,en,201,raw
+22661719,2025-07-31T00:44:21.719080+00:00,2025-07-30 20:44:21,She served her bottled water room temp.,0.8801463274728684,2200,system,base,en,95,raw
+22663919,2025-07-31T00:44:23.919080+00:00,2025-07-30 20:44:23,Now I prefer to serve it.,0.8801463274728684,1560,system,base,en,67,raw
+22665094,2025-07-31T00:44:25.094934+00:00,2025-07-30 20:44:25,I also serve it with a straw so that you don't have to mess with your fierce lipstick.,0.9280048076923078,5000,system,base,en,217,raw
+22670094,2025-07-31T00:44:30.094934+00:00,2025-07-30 20:44:30,"God, I love that shade.",0.9280048076923078,2000,system,base,en,86,raw
+22672094,2025-07-31T00:44:32.094934+00:00,2025-07-30 20:44:32,What is it?,0.9280048076923078,1000,system,base,en,43,raw
+22673094,2025-07-31T00:44:33.094934+00:00,2025-07-30 20:44:33,Rogue Red Ball 2015.,0.9280048076923078,2000,system,base,en,86,raw
+22675094,2025-07-31T00:44:35.094934+00:00,2025-07-30 20:44:35,I don't know any Angie.,0.9280048076923078,2000,system,base,en,86,raw
+22677094,2025-07-31T00:44:37.094934+00:00,2025-07-30 20:44:37,What confused me when I walked into this...,0.9280048076923078,2000,system,base,en,86,raw
+22678104,2025-07-31T00:44:38.104543+00:00,2025-07-30 20:44:38,"Place honestly is you and I know, right?",0.8936631934786284,4760,system,base,en,206,raw
+22682864,2025-07-31T00:44:42.864543+00:00,2025-07-30 20:44:42,"You're not the only one, okay?",0.8936631934786284,2240,system,base,en,97,raw
+22685104,2025-07-31T00:44:45.104543+00:00,2025-07-30 20:44:45,People don't expect a girl sitting back here,0.8936631934786284,2560,system,base,en,111,raw
+22687664,2025-07-31T00:44:47.664543+00:00,2025-07-30 20:44:47,to just be so on the ball.,0.8936631934786284,1959,system,base,en,85,raw
+22689624,2025-07-31T00:44:49.624543+00:00,2025-07-30 20:44:49,"Let's see, that's not what it was.",0.8936631934786284,1000,system,base,en,43,raw
+22690624,2025-07-31T00:44:50.624543+00:00,2025-07-30 20:44:50,But I know what it means.,0.8936631934786284,839,system,base,en,36,raw
+22691464,2025-07-31T00:44:51.464543+00:00,2025-07-30 20:44:51,Work hard.,0.8936631934786284,840,system,base,en,36,raw
+22691116,2025-07-31T00:44:51.116125+00:00,2025-07-30 20:44:51,And I don't plan on coasting off the bennies of this face or this body. I'ma bring it every,0.9169360659588343,4960,system,base,en,215,raw
+22696018,2025-07-31T00:44:56.018871+00:00,2025-07-30 20:44:56,day. I can see by your portfolio that you're here from the Rose Sheet which happens to be my,0.9160156289322509,4000,system,base,en,173,raw
+22700018,2025-07-31T00:45:00.018871+00:00,2025-07-30 20:45:00,absolute favorite trade publication so I'll let them know that you're here for your 1030 and you,0.9160156289322509,4560,system,base,en,198,raw
+22704578,2025-07-31T00:45:04.578871+00:00,2025-07-30 20:45:04,can have a seat.,0.7749023462335268,2000,system,base,en,86,raw
+22704684,2025-07-31T00:45:04.684063+00:00,2025-07-30 20:45:04,"Or, if you prefer, get steps in to be your typical for the day.",0.837369798620542,3280,system,base,en,142,raw
+22707927,2025-07-31T00:45:07.927780+00:00,2025-07-30 20:45:07,"This hallway loops around, and I'll let you know when they're ready.",0.8069196513720921,3200,system,base,en,139,raw
+22711127,2025-07-31T00:45:11.127780+00:00,2025-07-30 20:45:11,Is our illustrious kid.,0.8069196513720921,2000,system,base,en,86,raw
+22713215,2025-07-31T00:45:13.215483+00:00,2025-07-30 20:45:13,"I'm so sorry, I'm okay.",0.8826219492811497,2760,system,base,en,120,raw
+22715975,2025-07-31T00:45:15.975483+00:00,2025-07-30 20:45:15,Gonna put it all right back where it was.,0.8826219492811497,1319,system,base,en,57,raw
+22717295,2025-07-31T00:45:17.295483+00:00,2025-07-30 20:45:17,Here's the blush.,0.8826219492811497,1160,system,base,en,50,raw
+22718455,2025-07-31T00:45:18.455483+00:00,2025-07-30 20:45:18,"All right, and here is the...",0.8826219492811497,1839,system,base,en,79,raw
+22719582,2025-07-31T00:45:19.582743+00:00,2025-07-30 20:45:19,packaging and I just need to find the application brush and then we can move on with our lives there is no application brush,0.8745177513287391,5360,system,base,en,233,raw
+22727127,2025-07-31T00:45:27.127675+00:00,2025-07-30 20:45:27,Yeah.,0.9183316260087686,1000,system,base,en,43,raw
+22728127,2025-07-31T00:45:28.127675+00:00,2025-07-30 20:45:28,Does that come as a surprise to you?,0.9183316260087686,1500,system,base,en,65,raw
+22729627,2025-07-31T00:45:29.627675+00:00,2025-07-30 20:45:29,"Because if you knew our products, you would know that our blush never comes with an application blush brush.",0.9183316260087686,3500,system,base,en,152,raw
+22733127,2025-07-31T00:45:33.127675+00:00,2025-07-30 20:45:33,Of course I know that.,0.9183316260087686,1000,system,base,en,43,raw
+22734127,2025-07-31T00:45:34.127675+00:00,2025-07-30 20:45:34,"Seeing with the shimmering face powders, I just...",0.9183316260087686,2000,system,base,en,86,raw
+22735532,2025-07-31T00:45:35.532833+00:00,2025-07-30 20:45:35,Figured for this particular product that...,0.8330965909090908,2000,system,base,en,86,raw
+22737798,2025-07-31T00:45:37.798012+00:00,2025-07-30 20:45:37,You know that there might be one but never mind you guys you know how this works,0.9472240685148442,3640,system,base,en,158,raw
+22741438,2025-07-31T00:45:41.438012+00:00,2025-07-30 20:45:41,And I'm just the beautiful face keeping this place running so I think we'd all like to hear what you have to say,0.9472240685148442,5320,system,base,en,231,raw
+22746712,2025-07-31T00:45:46.712903+00:00,2025-07-30 20:45:46,"Well, with high-end products.",0.8174715945214936,2800,system,base,en,121,raw
+22749189,2025-07-31T00:45:49.189590+00:00,2025-07-30 20:45:49,we expect our customers to have high-end makeup brushes.,0.8910590238041348,3400,system,base,en,147,raw
+22752388,2025-07-31T00:45:52.388089+00:00,2025-07-30 20:45:52,But regular girls.,0.7172619104385376,3500,system,base,en,152,raw
+22755753,2025-07-31T00:45:55.753654+00:00,2025-07-30 20:45:55,Put their blush on in the rear view on the way to their crappy job,0.9286024316593453,3640,system,base,en,158,raw
+22759768,2025-07-31T00:45:59.768082+00:00,2025-07-30 20:45:59,They're gonna be pissed when you open up an $8.50 blush,0.9047379051485369,3440,system,base,en,149,raw
+22763208,2025-07-31T00:46:03.208082+00:00,2025-07-30 20:46:03,and they have no way they can use it.,0.9047379051485369,1800,system,base,en,78,raw
+22772019,2025-07-31T00:46:12.019025+00:00,2025-07-30 20:46:12,then you just wind up using your finger.,0.8889583301544189,1960,system,base,en,85,raw
+22773979,2025-07-31T00:46:13.979025+00:00,2025-07-30 20:46:13,"You know, it never goes on right and then...",0.8889583301544189,2360,system,base,en,102,raw
+22777388,2025-07-31T00:46:17.388222+00:00,2025-07-30 20:46:17,You hit a bump or you have an edge.,0.8623511904761906,2500,system,base,en,108,raw
+22779888,2025-07-31T00:46:19.888222+00:00,2025-07-30 20:46:19,I wish I was beautiful!,0.8623511904761906,1700,system,base,en,73,raw
+22811441,2025-07-31T00:46:51.441720+00:00,2025-07-30 20:46:51,"Yeah, and during this time to 2017 I did a lot of freelance work which I've saved up a lot in savings just over 300,000",0.8751627591749033,8560,system,base,en,372,raw
+22819583,2025-07-31T00:46:59.583789+00:00,2025-07-30 20:46:59,"Dollars and yeah $3,000 so from 17 to howler you now",0.835389256477356,5480,system,base,en,238,raw
+22824960,2025-07-31T00:47:04.960173+00:00,2025-07-30 20:47:04,I'm 25.,0.8932291627899418,1200,system,base,en,52,raw
+22826160,2025-07-31T00:47:06.160173+00:00,2025-07-30 20:47:06,From 17 to 25 in the last seven years while you were getting your undergrad and your,0.8932291627899418,3960,system,base,en,172,raw
+22830120,2025-07-31T00:47:10.120173+00:00,2025-07-30 20:47:10,"masters, you can put $300,000 in the bank.",0.8932291627899418,2440,system,base,en,106,raw
+22832086,2025-07-31T00:47:12.086919+00:00,2025-07-30 20:47:12,"Yeah, I went to colleges that I didn't be tuition for and I applied for lots of grants and scholarships to help pay for my living expenses.",0.9249526515151515,7440,system,base,en,323,raw
+22838962,2025-07-31T00:47:18.962444+00:00,2025-07-30 20:47:18,"Dang, dang, and I stayed with my parents a nice job the time. So what's your master's in?",0.8775201582459994,6560,system,base,en,285,raw
+22845522,2025-07-31T00:47:25.522444+00:00,2025-07-30 20:47:25,"I'm a classical musician, so I got it in violent performance. Wow. Good for you. So what was your freelance? You said you were doing freelance?",0.8775201582459994,8000,system,base,en,347,raw
+22852648,2025-07-31T00:47:32.648120+00:00,2025-07-30 20:47:32,Are you playing the violin?,0.8209375,1000,system,base,en,43,raw
+22853648,2025-07-31T00:47:33.648120+00:00,2025-07-30 20:47:33,"Yeah, so I was playing the violin I was truing around.",0.8209375,3000,system,base,en,130,raw
+22856701,2025-07-31T00:47:36.701679+00:00,2025-07-30 20:47:36,but I was quite limited sometimes so I would teach as well,0.9073109523749645,3040,system,base,en,132,raw
+22859741,2025-07-31T00:47:39.741679+00:00,2025-07-30 20:47:39,"when I was younger, especially to younger students.",0.9073109523749645,2760,system,base,en,120,raw
+22861953,2025-07-31T00:47:41.953540+00:00,2025-07-30 20:47:41,And I still teach today as well.,0.91763685069053,1760,system,base,en,76,raw
+22863713,2025-07-31T00:47:43.713540+00:00,2025-07-30 20:47:43,So what did you make touring? I'm curious.,0.91763685069053,2240,system,base,en,97,raw
+22865953,2025-07-31T00:47:45.953540+00:00,2025-07-30 20:47:45,"It's really unstable so two years ago I made about 50,000 in one year and then last year was really good was",0.91763685069053,6320,system,base,en,274,raw
+22871646,2025-07-31T00:47:51.646485+00:00,2025-07-30 20:47:51,"just under a hundred thousand, but this year is less, it's like $30,000, so it's really fluctuating.",0.8396677906448776,6000,system,base,en,260,raw
+22877646,2025-07-31T00:47:57.646485+00:00,2025-07-30 20:47:57,I understand. Okay.,0.8396677906448776,1000,system,base,en,43,raw
+22878295,2025-07-31T00:47:58.295625+00:00,2025-07-30 20:47:58,not a bad side gig while you're going through college,0.8614994554143203,2400,system,base,en,104,raw
+22880695,2025-07-31T00:48:00.695626+00:00,2025-07-30 20:48:00,yeah i was really lucky,0.8614994554143203,1200,system,base,en,52,raw
+22881895,2025-07-31T00:48:01.895625+00:00,2025-07-30 20:48:01,you know it's no you keep saying that there's no luck involved here,0.8614994554143203,3100,system,base,en,134,raw
+22884654,2025-07-31T00:48:04.654356+00:00,2025-07-30 20:48:04,"You've worked your butt off, you've been very diligent, you've been very careful.",0.9216382578015327,3840,system,base,en,166,raw
+22888328,2025-07-31T00:48:08.328110+00:00,2025-07-30 20:48:08,You lived at home and you are obviously a world-class musician.,0.9064031862745098,3480,system,base,en,151,raw
+22891690,2025-07-31T00:48:11.690698+00:00,2025-07-30 20:48:11,"Well, 24-year-olds don't make 50 to 100 grand unless they're really good.",0.8696784463481627,6000,system,base,en,260,raw
+22897151,2025-07-31T00:48:17.151240+00:00,2025-07-30 20:48:17,What did you make when you were tutoring other younger kids? How much did you charge?,0.8880208295489114,5120,system,base,en,222,raw
+22901981,2025-07-31T00:48:21.981413+00:00,2025-07-30 20:48:21,"When I was 17, I charged 50 an hour.",0.8568638421240307,2500,system,base,en,108,raw
+22904373,2025-07-31T00:48:24.373385+00:00,2025-07-30 20:48:24,"Um, but 50 may charge a hundred and",0.7309027794334623,2000,system,base,en,86,raw
+22906503,2025-07-31T00:48:26.503749+00:00,2025-07-30 20:48:26,"Yes, 50 dollars an hour.",0.8427083253860473,2000,system,base,en,86,raw
+22908640,2025-07-31T00:48:28.640144+00:00,2025-07-30 20:48:28,Love you you're awesome,0.8558756510416666,2000,system,base,en,86,raw
+22910773,2025-07-31T00:48:30.773390+00:00,2025-07-30 20:48:30,This is a great story. So you are so successful. How can I help you?,0.9151785695363605,5500,system,base,en,239,raw
+22916057,2025-07-31T00:48:36.057024+00:00,2025-07-30 20:48:36,How should I go amongst building wealth at this stage?,0.8349729908837212,4500,system,base,en,195,raw
+22920557,2025-07-31T00:48:40.557024+00:00,2025-07-30 20:48:40,"I hear you say, put it in like a...",0.8349729908837212,2500,system,base,en,108,raw
+22922845,2025-07-31T00:48:42.845648+00:00,2025-07-30 20:48:42,like an index fund sometimes.,0.863125,1400,system,base,en,60,raw
+22924245,2025-07-31T00:48:44.245648+00:00,2025-07-30 20:48:44,But should I put it all at once or how shall I best?,0.863125,3000,system,base,en,130,raw
+22927104,2025-07-31T00:48:47.104146+00:00,2025-07-30 20:48:47,Organize this okay first thing you want you to do is to contact one of our smart vester pros,0.9103732626471254,5600,system,base,en,243,raw
+22932658,2025-07-31T00:48:52.658173+00:00,2025-07-30 20:48:52,and begin to get one of them in your corner.,0.9045758885996683,2000,system,base,en,86,raw
+22934919,2025-07-31T00:48:54.919372+00:00,2025-07-30 20:48:54,"Now, what you're looking for is someone...",0.8577724328407874,2800,system,base,en,121,raw
+22937649,2025-07-31T00:48:57.649012+00:00,2025-07-30 20:48:57,who you connect with who has the heart.,0.8611111069718996,3000,system,base,en,130,raw
+22940590,2025-07-31T00:49:00.590556+00:00,2025-07-30 20:49:00,"of a teacher, because their job is not to do your investing.",0.9011182598039215,4800,system,base,en,208,raw
+22945204,2025-07-31T00:49:05.204805+00:00,2025-07-30 20:49:05,Their job is to show you some options on investing.,0.8932291652475084,3500,system,base,en,152,raw
+22948531,2025-07-31T00:49:08.531953+00:00,2025-07-30 20:49:08,and teach you how they work and they'll make you some really good suggestions.,0.9059073454455325,5000,system,base,en,217,raw
+22953393,2025-07-31T00:49:13.393543+00:00,2025-07-30 20:49:13,"in this situation, but you're going to learn from them.",0.8990071658045053,4000,system,base,en,173,raw
+22957190,2025-07-31T00:49:17.190456+00:00,2025-07-30 20:49:17,So that you don't depend on them you don't depend on me,0.9142922794117646,2920,system,base,en,126,raw
+22960300,2025-07-31T00:49:20.300340+00:00,2025-07-30 20:49:20,You depend on your brain and growing your knowledge in these areas so that you can start doing some investing and yeah,0.9150390580296516,7140,system,base,en,310,raw
+22967440,2025-07-31T00:49:27.440340+00:00,2025-07-30 20:49:27,I'm probably gonna send some of this towards some mutual funds and,0.9150390580296516,3320,system,base,en,144,raw
+22970547,2025-07-31T00:49:30.547239+00:00,2025-07-30 20:49:30,I'm going to be thinking about when you're going to buy a house someday.,0.9041666641831397,3040,system,base,en,132,raw
+22973495,2025-07-31T00:49:33.495003+00:00,2025-07-30 20:49:33,And I'm going to use some of it for that. I might even pay cash for a house.,0.9048394068247743,4000,system,base,en,173,raw
+23576262,2025-07-31T00:59:36.262211+00:00,2025-07-30 20:59:36,This is literally three reasons why you need to jump on Hume's Christmas sale right now reason one,0.9125306331643871,5840,system,base,en,253,raw
+23582102,2025-07-31T00:59:42.102211+00:00,2025-07-30 20:59:42,I just see a lot of people my age are younger bragging and both being about their nice cars houses and vacations and,0.9125306331643871,6360,system,base,en,276,raw
+23588462,2025-07-31T00:59:48.462211+00:00,2025-07-30 20:59:48,I just feel like I'm losing it life. What am I doing wrong?,0.9125306331643871,3760,system,base,en,163,raw
+23592007,2025-07-31T00:59:52.007342+00:00,2025-07-30 20:59:52,"Okay, you said people you said people your age. What is your age? I'm 33",0.9031131673942913,5160,system,base,en,224,raw
+23597039,2025-07-31T00:59:57.039299+00:00,2025-07-30 20:59:57,Okay. You're single? Yes. Okay. What do you make?,0.8676215305372521,2400,system,base,en,104,raw
+23599514,2025-07-31T00:59:59.514814+00:00,2025-07-30 20:59:59,"I make 60,000 before taxes.",0.8750000018062014,2800,system,base,en,121,raw
+23602163,2025-07-31T01:00:02.163954+00:00,2025-07-30 21:00:02,Good for you. What do you do?,0.8449435734914409,1200,system,base,en,52,raw
+23603363,2025-07-31T01:00:03.363955+00:00,2025-07-30 21:00:03,My health educator.,0.8449435734914409,1200,system,base,en,52,raw
+23604563,2025-07-31T01:00:04.563955+00:00,2025-07-30 21:00:04,Uh-huh.,0.8449435734914409,500,system,base,en,21,raw
+23604929,2025-07-31T01:00:04.929967+00:00,2025-07-30 21:00:04,Cool. Do you have a lot of debt?,0.8991477272727272,1880,system,base,en,81,raw
+23606809,2025-07-31T01:00:06.809967+00:00,2025-07-30 21:00:06,"I actually have no debt except for my mortgage, which I only owe 140,000.",0.8991477272727272,5500,system,base,en,239,raw
+23612398,2025-07-31T01:00:12.398731+00:00,2025-07-30 21:00:12,"Well, this is the problem that the millennial your generation was one of the first ones to really, really struggle with it.",0.9163972701149424,7760,system,base,en,337,raw
+23619652,2025-07-31T01:00:19.652931+00:00,2025-07-30 21:00:19,"It used to be that we would say,",0.9220157643561965,1800,system,base,en,78,raw
+23621452,2025-07-31T01:00:21.452931+00:00,2025-07-30 21:00:21,don't keep up with the Joneses.,0.9220157643561965,1960,system,base,en,85,raw
+23623412,2025-07-31T01:00:23.412931+00:00,2025-07-30 21:00:23,Have you ever heard that old saying?,0.9220157643561965,1640,system,base,en,71,raw
+23625052,2025-07-31T01:00:25.052931+00:00,2025-07-30 21:00:25,Of course.,0.9220157643561965,799,system,base,en,34,raw
+23625852,2025-07-31T01:00:25.852931+00:00,2025-07-30 21:00:25,Yeah.,0.9220157643561965,500,system,base,en,21,raw
+23626352,2025-07-31T01:00:26.352931+00:00,2025-07-30 21:00:26,"But the problem was in those days,",0.9220157643561965,1780,system,base,en,77,raw
+23628132,2025-07-31T01:00:28.132931+00:00,2025-07-30 21:00:28,it wasn't as hard to keep up with the Joneses,0.9220157643561965,1759,system,base,en,76,raw
+23629892,2025-07-31T01:00:29.892931+00:00,2025-07-30 21:00:29,because they lived next door.,0.9220157643561965,1720,system,base,en,74,raw
+23630620,2025-07-31T01:00:30.620145+00:00,2025-07-30 21:00:30,"And you saw them driving their car, but you also saw them have big fight.",0.9196614628036817,3600,system,base,en,156,raw
+23634116,2025-07-31T01:00:34.116371+00:00,2025-07-30 21:00:34,And you also knew that their kids were messed up,0.9328195372143308,2240,system,base,en,97,raw
+23636356,2025-07-31T01:00:36.356371+00:00,2025-07-30 21:00:36,and you knew this and you knew that.,0.9328195372143308,1400,system,base,en,60,raw
+23637756,2025-07-31T01:00:37.756371+00:00,2025-07-30 21:00:37,"So, you know, when they got a car.",0.9328195372143308,1960,system,base,en,85,raw
+23639239,2025-07-31T01:00:39.239295+00:00,2025-07-30 21:00:39,"It wasn't as big a deal because you kind of knew some of the dirt too, right?",0.9271716084857445,3520,system,base,en,153,raw
+23642759,2025-07-31T01:00:42.759295+00:00,2025-07-30 21:00:42,"But on social media, your only thing you're looking at is the highlight reel.",0.9271716084857445,4000,system,base,en,173,raw
+23646759,2025-07-31T01:00:46.759295+00:00,2025-07-30 21:00:46,Because nobody posts on there how my husband just got me a 1992 Honda.,0.9271716084857445,7360,system,base,en,320,raw
+23652937,2025-07-31T01:00:52.937480+00:00,2025-07-30 21:00:52,"hashtag blessed. You know, nobody does that, right? And nobody posts the three weeks after",0.9320987663519236,6640,system,base,en,288,raw
+23659577,2025-07-31T01:00:59.577480+00:00,2025-07-30 21:00:59,the beach vacation and the fight around the credit card bill. And we can't buy groceries,0.9320987663519236,5359,system,base,en,233,raw
+23664937,2025-07-31T01:01:04.937480+00:00,2025-07-30 21:01:04,"and diapers. Yeah, they'll post that. Hillary, where are you seeing this? Are you seeing",0.9320987663519236,4719,system,base,en,205,raw
+23669657,2025-07-31T01:01:09.657480+00:00,2025-07-30 21:01:09,on social media? Are your friends texting you about it? Where are you seeing it?,0.9320987663519236,2800,system,base,en,121,raw
+23672457,2025-07-31T01:01:12.457480+00:00,2025-07-30 21:01:12,"Just kind of everywhere. I mean, social media is a big part of it. Obviously with TikTok",0.9320987663519236,4640,system,base,en,201,raw
+23677097,2025-07-31T01:01:17.097480+00:00,2025-07-30 21:01:17,"and Instagram and Facebook, but also just...",0.7673611144224802,2239,system,base,en,97,raw
+23677379,2025-07-31T01:01:17.379877+00:00,2025-07-30 21:01:17,"You know, it works. Someone said, oh, look at my new escalator.",0.8837978614343179,3400,system,base,en,147,raw
+23680779,2025-07-31T01:01:20.779877+00:00,2025-07-30 21:01:20,"And it's just like, I think it's a both end.",0.8837978614343179,2360,system,base,en,102,raw
+23682756,2025-07-31T01:01:22.756900+00:00,2025-07-30 21:01:22,"Yeah, that escalate is actually really an amazing car. They're very nice",0.9067297107294986,4240,system,base,en,184,raw
+23687197,2025-07-31T01:01:27.197062+00:00,2025-07-30 21:01:27,And 99% chance that's not real money to bought that.,0.9056803341954947,4500,system,base,en,195,raw
+23691372,2025-07-31T01:01:31.372532+00:00,2025-07-30 21:01:31,And so if you just called into the show and said I'm 33 year old single female I make 60 grand,0.887703250094158,7440,system,base,en,323,raw
+23698812,2025-07-31T01:01:38.812532+00:00,2025-07-30 21:01:38,I only have a 120 grand left on a house. I bought myself,0.887703250094158,3360,system,base,en,146,raw
+23701701,2025-07-31T01:01:41.701406+00:00,2025-07-30 21:01:41,We would be going touch down you celebrate you as like the model like I I,0.8578673256070991,6320,system,base,en,274,raw
+23707677,2025-07-31T01:01:47.677535+00:00,2025-07-30 21:01:47,I'm looking and saying I hope my daughter Josephine is in that kind of situation if she finds herself 33 making 60 grand in Utah,0.9093647875816994,6560,system,base,en,285,raw
+23714237,2025-07-31T01:01:54.237535+00:00,2025-07-30 21:01:54,And she's unmarried. I hope she's exactly in the situation. You're in,0.9093647875816994,2320,system,base,en,100,raw
+23716080,2025-07-31T01:01:56.080564+00:00,2025-07-30 21:01:56,That'd be amazing. You're amazing. You're doing it great. You're doing it right. I go,0.9085536847511927,4420,system,base,en,192,raw
+23720478,2025-07-31T01:02:00.478165+00:00,2025-07-30 21:02:00,You're the indie filmmaker and all you have is a camera and you're telling real stories,0.9315863739078244,4080,system,base,en,177,raw
+23724558,2025-07-31T01:02:04.558165+00:00,2025-07-30 21:02:04,and you can't compete with the Godzilla movies that are made in computer labs.,0.9315863739078244,4119,system,base,en,179,raw
+23728678,2025-07-31T01:02:08.678165+00:00,2025-07-30 21:02:08,That's what you're doing.,0.9315863739078244,800,system,base,en,34,raw
+23729087,2025-07-31T01:02:09.087467+00:00,2025-07-30 21:02:09,"Well, it makes me feel better because I also recently just paid cash for my master's degree.",0.8991168478260869,5120,system,base,en,222,raw
+23733985,2025-07-31T01:02:13.985577+00:00,2025-07-30 21:02:13,And so all that money that I have saved and just like,0.896875003973643,2720,system,base,en,118,raw
+23736635,2025-07-31T01:02:16.635581+00:00,2025-07-30 21:02:16,That could have been a vacation or a car.,0.9047293227954502,2000,system,base,en,86,raw
+23738635,2025-07-31T01:02:18.635581+00:00,2025-07-30 21:02:18,I shouldn't have done that.,0.9047293227954502,1000,system,base,en,43,raw
+23739635,2025-07-31T01:02:19.635581+00:00,2025-07-30 21:02:19,Did you just put it a vestment in yourself,0.9047293227954502,2000,system,base,en,86,raw
+23741635,2025-07-31T01:02:21.635581+00:00,2025-07-30 21:02:21,for the next 50 years of your life?,0.9047293227954502,2000,system,base,en,86,raw
+23743635,2025-07-31T01:02:23.635581+00:00,2025-07-30 21:02:23,You've tried it a match with the Great for Bahamas.,0.9047293227954502,3000,system,base,en,130,raw
+23746635,2025-07-31T01:02:26.635581+00:00,2025-07-30 21:02:26,This is a good try.,0.9047293227954502,2000,system,base,en,86,raw
+23748635,2025-07-31T01:02:28.635581+00:00,2025-07-30 21:02:28,I love Bahamas.,0.9047293227954502,2000,system,base,en,86,raw
+23750635,2025-07-31T01:02:30.635581+00:00,2025-07-30 21:02:30,"Oh, man.",0.9047293227954502,1000,system,base,en,43,raw
+23751635,2025-07-31T01:02:31.635581+00:00,2025-07-30 21:02:31,"I just see a lot of people my age are younger,",0.9047293227954502,2000,system,base,en,86,raw
+23753635,2025-07-31T01:02:33.635581+00:00,2025-07-30 21:02:33,"bragging in both,",0.9047293227954502,1000,system,base,en,43,raw
+23754635,2025-07-31T01:02:34.635581+00:00,2025-07-30 21:02:34,"being about their nice cars, houses, and vacations.",0.9047293227954502,3000,system,base,en,130,raw
+23757635,2025-07-31T01:02:37.635581+00:00,2025-07-30 21:02:37,And I just feel like I'm losing it life.,0.9047293227954502,2000,system,base,en,86,raw
+23759635,2025-07-31T01:02:39.635581+00:00,2025-07-30 21:02:39,What am I doing wrong?,0.9047293227954502,2000,system,base,en,86,raw
+23760189,2025-07-31T01:02:40.189791+00:00,2025-07-30 21:02:40,Okay.,0.7653645833333332,1000,system,base,en,43,raw
