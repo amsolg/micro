@@ -383,7 +383,7 @@ class MicroAudioUI:
             dpg.add_text("Device:")
             dpg.add_combo(
                 items=["auto", "cpu", "cuda"],
-                default_value="cpu", 
+                default_value="cuda", 
                 width=120,
                 tag="transcription_device_combo"
             )

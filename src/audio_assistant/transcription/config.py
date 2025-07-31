@@ -23,8 +23,8 @@ class TranscriptionConfig:
     
     # Model settings - optimized for 24/7 operation
     model_size: ModelSize = "base"  # Use base model like examples (not base.en for better language detection)
-    device: DeviceType = "cpu"  # Force CPU for consistent 24/7 operation
-    compute_type: str = "auto"  # Auto compute type like examples
+    device: DeviceType = "cuda"  # Use CUDA by default for GPU acceleration
+    compute_type: str = "int8_float16"  # Optimal GPU compute type for speed/memory balance
     
     # Processing settings
     beam_size: int = 5
@@ -37,7 +37,7 @@ class TranscriptionConfig:
     
     # Audio processing - match internet examples
     chunk_length_s: float = 30.0  # Maximum chunk length in seconds  
-    vad_filter: bool = True  # Enable VAD like examples
+    vad_filter: bool = True  # Enable VAD to prevent hallucinations on silence
     vad_threshold: float = 0.5  # Standard threshold like examples
     min_silence_duration_ms: int = 500  # Standard like examples
     
